@@ -92,6 +92,7 @@ Es una estimación conservadora que suma corrientes nominales.
 
 ## Cambios pendientes en el diagrama
 
+- [ ] Instalar físicamente los 4 finales de carrera (todavía no están montados; sin ellos no hay homing).
 - [ ] Quitar los 4 encoders AS5600.
 - [ ] Quitar el multiplexor I²C TCA9548A, que solo se usaba para los encoders.
 - [ ] **Reasignar `RST` y `SLP` del DRV8825.** En el diagrama actual toman el nivel alto de la salida de 3.3 V del buck de encoders (BCE). Si se elimina ese buck sin darles otra fuente (por ejemplo, 5 V del Arduino), la muñeca no se moverá.

@@ -13,6 +13,8 @@
  * reinicia), hombro y codo pueden caer. Sostener el brazo o dejarlo apoyado.
  */
 
+#include <Arduino.h>
+
 struct Motor {
   const char *nombre;
   byte pinDir;

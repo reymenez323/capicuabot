@@ -21,9 +21,10 @@ Los valores numéricos son metas iniciales y deben ajustarse con las pruebas del
 | RF-13 | Detectar el fin de la mano: dominada o tranca | Alta |
 | RF-14 | Detectar capicúa | Media |
 | RF-15 | Llevar la puntuación de la partida | Media |
-| RF-16 | Detectar jugadas ilegales de otros jugadores y avisar | Baja |
+| RF-16 | Detectar jugadas ilegales del robot rival y avisar | Media |
 | RF-17 | Comunicar su estado (pantalla, voz o luces) | Baja |
 | RF-18 | Permitir pausar, reanudar y reiniciar la partida | Media |
+| RF-19 | Coordinar los turnos con el robot rival y no entrar al área de juego mientras este se mueve | Alta |
 
 ## Requisitos no funcionales
 
@@ -42,6 +43,6 @@ Los valores numéricos son metas iniciales y deben ajustarse con las pruebas del
 
 **Versión mínima (MVP):** el robot juega 1 contra 1, con las fichas en posiciones controladas e iluminación fija, y completa una mano entera haciendo solo jugadas legales.
 
-**Versión completa:** partida de 4 jugadores en parejas, estrategia avanzada, puntuación automática e interacción por voz o pantalla.
+**Versión completa:** partida completa a puntos contra otro robot, con estrategia avanzada y puntuación automática. El juego de 4 jugadores en parejas queda como extensión opcional.
 
 **Fuera de alcance por ahora:** revolver ("menear") y repartir las fichas. Lo hará una persona.

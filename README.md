@@ -1,13 +1,13 @@
 # CapicúaBot 🤖🁫
 
-Brazo robótico capaz de jugar una partida de dominó contra personas: **ve** la mesa, **decide** qué ficha jugar y **la coloca** físicamente.
+Brazo robótico capaz de jugar una partida de dominó 1 contra 1 frente a otro robot: **ve** la mesa, **decide** qué ficha jugar y **la coloca** físicamente.
 
 > Proyecto de la asignatura de Robótica — Trimestre 13.
 > **Diseño actual:** brazo articulado de 4 GDL con motores paso a paso en lazo abierto (sin encoders), gripper de mordazas con servo, Arduino Mega 2560 y cámara USB. Ver [Hardware](docs/04-hardware.md).
 
 ## Objetivo general
 
-Diseñar, construir y programar un brazo robótico que participe de forma autónoma en una partida de dominó, respetando las reglas del juego e interactuando de manera segura con jugadores humanos.
+Diseñar, construir y programar un brazo robótico que participe de forma autónoma en una partida de dominó, respetando las reglas del juego, compartiendo la mesa con el robot rival y operando de manera segura para las personas alrededor.
 
 ## Objetivos específicos
 

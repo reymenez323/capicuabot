@@ -32,6 +32,7 @@ Por cada ficha visible:
 - Mitades en blanco (el 0).
 - Fichas parcialmente tapadas.
 - Manos de personas dentro del cuadro: no procesar hasta que se retiren.
+- El brazo del robot rival dentro del cuadro: esperar a que se retire.
 
 ## Tareas
 

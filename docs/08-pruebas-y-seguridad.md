@@ -45,6 +45,7 @@ Sin encoders, la **pérdida de pasos** (ya el riesgo más alto) no se puede dete
 - [ ] Límites de velocidad y de rango articular en el firmware.
 - [ ] Velocidad reducida durante todo el desarrollo.
 - [ ] Movimiento detenido si hay una mano dentro del área de trabajo.
+- [ ] Protocolo de turnos con el robot rival, para que los dos brazos nunca estén a la vez en el área de juego.
 - [ ] Sin puntos de atrapamiento expuestos (guardas en las correas); cables protegidos.
 - [ ] Fusibles en la línea de potencia y conexiones de AC aisladas, con tierra.
 - [ ] Comportamiento definido ante pérdida de comunicación: el brazo se detiene.

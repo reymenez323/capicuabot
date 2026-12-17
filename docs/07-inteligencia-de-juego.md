@@ -16,7 +16,7 @@ No conoce las fichas de los demás. El robot no debe hacer trampa usando la cám
 |---|---|
 | 1. Básico | Cualquier jugada legal al azar |
 | 2. Codicioso | Juega la ficha legal de mayor valor y suelta los dobles temprano |
-| 3. Intermedio | Mantiene variedad de números en la mano, repite sus palos fuertes, apoya al compañero y bloquea al rival |
+| 3. Intermedio | Mantiene variedad de números en la mano, repite sus palos fuertes, bloquea los números que le faltan al rival |
 | 4. Avanzado | Infiere las manos ocultas y evalúa jugadas con Monte Carlo (ISMCTS). Busca capicúas y trancas favorables |
 
 El MVP necesita el nivel 1 o 2. Los demás son mejoras.

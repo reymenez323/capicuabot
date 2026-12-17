@@ -51,7 +51,7 @@ Eficiencia supuesta del reductor: 0.85. Detalle en [`Calculos.xlsx`](../hardware
 | Microcontrolador | Arduino Mega 2560 |
 | Drivers de cadera, hombro y codo | 3 × TB6600 (DIP de corriente en 2.0 A) |
 | Driver de muñeca | 1 × DRV8825 (límite de corriente ajustado a 0.4 A con Vref) |
-| Gripper | Mordazas con servomotor (ver nota sobre el modelo) |
+| Gripper | Mordazas con servomotor MG995 |
 | Homing | 4 × finales de carrera SC790 |
 | Visión | Cámara USB conectada a la computadora |
 | Fuente principal | S-240-12, 12 V / 20 A |
@@ -59,7 +59,7 @@ Eficiencia supuesta del reductor: 0.85. Detalle en [`Calculos.xlsx`](../hardware
 | Protección | Caja de fusibles en la línea de 12 V |
 | Estructura | MDF, piezas impresas en 3D, poleas y correas, reductores, lazy Susan, chumaceras |
 
-> **Por confirmar:** el diagrama eléctrico indica un servo **MG995**, pero el CAD usa un **servo de 25 kg (DS3225MG)**.
+> El CAD todavía tiene modelado un servo de 25 kg (DS3225MG). El servo que se usará es el **MG995**.
 
 ## Asignación de pines (Arduino Mega)
 
@@ -113,3 +113,4 @@ Medidas comerciales de referencia para doble seis (largo × ancho × grosor), to
 | | | 5612 | 56 × 28 × 12 mm |
 
 - [ ] Definir el tamaño final de las fichas (masa objetivo: < 100 g).
+- [ ] Reemplazar en el CAD el DS3225MG por el MG995, revisar el montaje y probar que la fuerza de agarre alcance.

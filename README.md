@@ -3,7 +3,7 @@
 Brazo robótico capaz de jugar una partida de dominó contra personas: **ve** la mesa, **decide** qué ficha jugar y **la coloca** físicamente.
 
 > Proyecto de la asignatura de Robótica — Trimestre 13.
-> **Estado:** fase de planificación. Todavía no hay código ni hardware construido.
+> **Diseño actual:** brazo articulado de 4 GDL con motores paso a paso en lazo abierto (sin encoders), gripper de mordazas con servo, Arduino Mega 2560 y cámara USB. Ver [Hardware](docs/04-hardware.md).
 
 ## Objetivo general
 
@@ -59,7 +59,7 @@ flowchart TD
 ```
 capicuabot/
 ├── docs/          Documentación del proyecto
-├── hardware/      CAD, archivos STL, esquemáticos, lista de materiales
+├── hardware/      CAD (STEP), diagrama eléctrico, datasheets, cálculos
 ├── firmware/      Código del microcontrolador (servos / motores)
 ├── software/
 │   ├── vision/    Detección de fichas
@@ -70,7 +70,11 @@ capicuabot/
 └── media/         Fotos y videos
 ```
 
-Las carpetas de código y hardware se irán creando a medida que avance cada fase.
+Las carpetas de código se irán creando a medida que avance el proyecto.
+
+## Equipo
+
+Hirán Sánchez y Reymildo Jiménez — Robótica Industrial, INTEC. Profesor: Grey Guzmán.
 
 ## ¿Por qué "CapicúaBot"?
 

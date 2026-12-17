@@ -5,16 +5,18 @@
 ```mermaid
 flowchart LR
     CAM[Cámara] --> VIS[Visión]
-    subgraph PC[Computadora / Raspberry Pi]
+    subgraph PC[Computadora]
         VIS --> EST[Estado de la partida]
         EST --> IA[Estrategia de juego]
         IA --> ORQ[Orquestador]
         ORQ --> CIN[Cinemática y trayectorias]
         UI[Interfaz] <--> ORQ
     end
-    CIN -->|Serial / USB| MCU[Microcontrolador]
-    MCU --> MOT[Servos / motores]
-    MCU --> GRIP[Efector final]
+    CIN -->|Serial / USB| MCU[Arduino Mega 2560]
+    MCU --> DRV[3 × TB6600 + DRV8825]
+    DRV --> MOT[4 motores paso a paso]
+    LS[Finales de carrera] --> MCU
+    MCU --> GRIP[Servo del gripper]
     ESTOP[Parada de emergencia] --> MOT
 ```
 
@@ -35,7 +37,7 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> INICIALIZANDO
-    INICIALIZANDO --> ESPERANDO: calibración OK
+    INICIALIZANDO --> ESPERANDO: homing y calibración OK
     ESPERANDO --> PERCIBIENDO: turno del robot
     PERCIBIENDO --> DECIDIENDO: estado válido
     DECIDIENDO --> ESPERANDO: paso
@@ -44,7 +46,7 @@ stateDiagram-v2
     VERIFICANDO --> ESPERANDO: jugada correcta
     VERIFICANDO --> ERROR: jugada incorrecta
     PERCIBIENDO --> ERROR: detección inconsistente
-    ERROR --> ESPERANDO: intervención humana
+    ERROR --> INICIALIZANDO: intervención humana y homing
     ESPERANDO --> FIN: dominada o tranca
     FIN --> [*]
 ```

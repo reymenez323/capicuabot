@@ -1,23 +1,46 @@
 # Control y cinemática
 
+## El brazo
+
+| Articulación | Movimiento | Reducción | Pasos completos por vuelta de la articulación |
+|---|---|---:|---:|
+| Cadera | Giro de la base sobre el eje vertical | 4:1 | 800 |
+| Hombro | Cabeceo | 15:1 | 3000 |
+| Codo | Cabeceo | 5:1 | 1000 |
+| Muñeca | Giro de la ficha | 1:1 | 200 |
+
+Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Longitudes: eslabón 1 = 15 cm, eslabón 2 = 10 cm.
+
+## Control en lazo abierto
+
+No hay encoders, así que la posición de cada articulación se conoce **contando pasos desde el homing**. Esto implica:
+
+- Hacer homing con los finales de carrera al encender, después de cualquier parada o error y periódicamente entre jugadas.
+- No aceptar movimientos hasta que el homing haya terminado.
+- Usar rampas de aceleración para no perder pasos.
+- Aplicar límites de recorrido por software en cada articulación.
+- Acercarse a los puntos de precisión siempre desde el mismo sentido, para reducir el efecto del backlash.
+- Verificar con la cámara que la ficha quedó donde se esperaba: es la única realimentación sobre el resultado.
+
 ## Qué debe resolver
 
-- Modelar el brazo (parámetros Denavit-Hartenberg).
+- Modelar el brazo (parámetros Denavit-Hartenberg) con la geometría del CAD.
 - **Cinemática directa:** de ángulos articulares a posición del efector.
 - **Cinemática inversa:** de la posición y orientación deseadas a ángulos articulares.
 - **Trayectorias** suaves, con límites de velocidad y aceleración.
 - **Calibración** entre las coordenadas de la cámara y las de la base del brazo.
+- **Verticalidad del gripper:** hombro y codo son dos articulaciones de cabeceo, así que hay que definir cómo se mantiene el gripper vertical (paralelogramo con varillas, transmisión 1:1 o un motor adicional). Está identificado en el DFMEA.
 
 ## Secuencia de pick & place
 
-1. Ir sobre la ficha, a la altura segura.
-2. Bajar hasta la ficha.
-3. Activar el vacío (o cerrar la pinza).
+1. Ir sobre la ficha, a la altura segura, con el gripper abierto.
+2. Girar la muñeca para alinear las mordazas con la ficha.
+3. Bajar y cerrar las mordazas.
 4. Subir a la altura segura.
 5. Trasladarse sobre el punto de destino, girando la ficha a su orientación final.
 6. Bajar.
-7. Soltar.
-8. Subir y volver a HOME.
+7. Abrir las mordazas.
+8. Subir y volver a la posición de reposo.
 
 ## Cálculo de la posición de destino
 
@@ -27,18 +50,18 @@ El software debe determinar dónde cae la ficha considerando:
 - Qué mitad debe quedar pegada al extremo.
 - Si es un doble (va transversal).
 - Si hay espacio o la cadena debe doblar.
-- Que no se solape con fichas existentes.
+- Que no se solape con fichas existentes y que haya espacio para abrir las mordazas.
 
-## Comunicación con el microcontrolador
+## Comunicación con el Arduino Mega
 
-Protocolo simple por serial, con confirmación de cada comando. Ejemplo:
+Protocolo propuesto por serial (USB), con confirmación de cada comando:
 
 ```
 > HOME
 < OK
 > MOVE x=182.5 y=97.3 z=40 r=88
 < OK
-> GRIP ON
+> GRIP CLOSE
 < OK
 ```
 
@@ -47,7 +70,8 @@ Protocolo simple por serial, con confirmación de cada comando. Ejemplo:
 - [ ] Modelo cinemático del brazo
 - [ ] Cinemática directa e inversa, con pruebas
 - [ ] Simulación antes de mover el brazo real
-- [ ] Firmware: homing, límites y control de actuadores
+- [ ] Firmware: homing, límites, rampas y control del servo
+- [ ] Medir repetibilidad, backlash y pérdida de pasos
 - [ ] Calibración cámara–robot
 - [ ] Rutina de pick & place
 - [ ] Algoritmo de colocación en la cadena

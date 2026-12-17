@@ -1,47 +1,62 @@
 # Plan de trabajo
 
-Las fases están ordenadas por dependencia. Las fases 2, 3 y 4 pueden avanzar en paralelo. Faltan asignar fechas y responsables.
+Fechas y responsables según el cronograma (Gantt) del equipo.
 
-## Fase 0 — Definición
-- [x] Crear el repositorio y documentar el alcance
-- [ ] Definir equipo, presupuesto y fecha de entrega
-- [ ] Elegir tipo de brazo, efector y componentes
-- **Entregable:** lista de materiales cerrada
+## Equipo
 
-## Fase 1 — Diseño y construcción
-- [ ] Diseño CAD del brazo y la mesa
-- [ ] Fabricación y ensamble
-- [ ] Electrónica y cableado
-- [ ] Parada de emergencia
-- **Entregable:** brazo que se mueve manualmente por comandos
+- Hirán Sánchez
+- Reymildo Jiménez
+- Asignatura: Robótica Industrial, INTEC
+- Profesor: Grey Guzmán
 
-## Fase 2 — Lógica del juego
-- [ ] Motor de reglas
-- [ ] Simulador por consola
-- [ ] Estrategia básica
-- **Entregable:** partida completa simulada en la computadora
+## Inicio
 
-## Fase 3 — Visión
-- [ ] Calibración de cámara
-- [ ] Detección e identificación de fichas
-- [ ] Reconstrucción de la cadena
-- **Entregable:** el estado de una mesa real en pantalla
+| Tarea | Responsable | Inicio | Fin |
+|---|---|---|---|
+| Definición de objetivo y roles | Ambos | 3 nov 2026 | 7 nov 2026 |
+| Presupuesto | Ambos | 3 nov | 11 nov |
+| Compra de materiales | Ambos | 4 nov | 22 nov |
+| DFMEA | Ambos | 7 nov | 8 nov |
 
-## Fase 4 — Control
-- [ ] Cinemática directa e inversa
-- [ ] Firmware
-- [ ] Pick & place
-- **Entregable:** el brazo mueve una ficha de un punto A a un punto B
+## Planificación y diseño
 
-## Fase 5 — Integración
-- [ ] Orquestador y máquina de estados
-- [ ] Calibración cámara–robot
-- [ ] Manejo de errores
-- **Entregable:** una mano completa 1 contra 1 (MVP)
+| Tarea | Responsable | Inicio | Fin |
+|---|---|---|---|
+| Diseño electrónico | Hirán | 7 nov | 10 nov |
+| Diseño del gripper | Reymildo | 9 nov | 15 nov |
+| Diseño mecánico | Ambos | 11 nov | 22 nov |
+| Planos de fabricación | Ambos | 12 nov | 22 nov |
+| Cálculos de movimiento (relaciones de transmisión) | Ambos | 19 nov | 22 nov |
+| Ecuaciones del robot | Ambos | 22 nov | 26 nov |
+| Diseño del housing | Reymildo | 21 dic | 23 dic |
 
-## Fase 6 — Mejoras y presentación
-- [ ] Partida de 4 jugadores
-- [ ] Estrategia avanzada
-- [ ] Interfaz o voz
+## Ejecución
+
+| Tarea | Responsable | Inicio | Fin |
+|---|---|---|---|
+| Fabricación de la base | Reymildo | 25 nov | 28 nov |
+| Fabricación del gripper | Hirán | 25 nov | 28 nov |
+| Fabricación del chasis del brazo | Ambos | 25 nov | 2 dic |
+| Ensamblaje mecánico | Ambos | 27 nov | 6 dic |
+| Circuitería electrónica | Hirán | 4 dic | 6 dic |
+| Firmware del controlador | Hirán | 6 dic | 23 dic |
+| Lógica de juego | Reymildo | 10 dic | 23 dic |
+| Refinamiento del cableado | Reymildo | 28 dic | 30 dic |
+| Fabricación del housing | Reymildo | 2 ene 2027 | 3 ene 2027 |
+
+## Evaluación
+
+| Tarea | Responsable | Inicio | Fin |
+|---|---|---|---|
+| Pruebas de los componentes comprados | Ambos | 16 nov | 18 nov |
+| Pruebas con el brazo armado | Ambos | 6 dic | 12 dic |
+| Trabajo escrito | Ambos | 11 ene 2027 | 17 ene 2027 |
+
+## Entregables por etapa
+
+- [ ] Brazo que se mueve por comandos y hace homing
+- [ ] El brazo mueve una ficha de un punto A a un punto B
+- [ ] Partida completa simulada en la computadora
+- [ ] El estado de una mesa real en pantalla (visión)
+- [ ] Una mano completa 1 contra 1 (MVP)
 - [ ] Informe final, fotos y video demostrativo
-- **Entregable:** demostración final

@@ -1,6 +1,6 @@
 # Requisitos
 
-Los valores numéricos son metas iniciales y deben ajustarse cuando se defina el hardware.
+Los valores numéricos son metas iniciales y deben ajustarse con las pruebas del brazo armado.
 
 ## Requisitos funcionales
 

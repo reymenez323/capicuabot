@@ -100,10 +100,13 @@ void mover(Motor &motor, long pasos) {
   }
 
   bool haciaAdelante = pasos > 0;
-  digitalWrite(motor.pinDir, (haciaAdelante != motor.invertido) ? HIGH : LOW);
-  delayMicroseconds(10);
+  int nivelDir = (haciaAdelante != motor.invertido) ? HIGH : LOW;
 
   activar(motor);
+  delay(1);
+  digitalWrite(motor.pinDir, nivelDir);
+  delay(1);
+  Serial.println("DIR (pin " + String(motor.pinDir) + ") = " + (nivelDir == HIGH ? "HIGH" : "LOW"));
 
   long total = abs(pasos);
   long hechos = 0;

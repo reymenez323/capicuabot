@@ -15,7 +15,7 @@ struct Motor {
 // nombre, dir, paso, enable, micropasos, reduccion, invertido, activado, posicion
 Motor motores[] = {
   {"cadera",  7,  8, 23, 8,  4, false, false, 0},
-  {"hombro",  9, 10, 24, 8, 15, false, false, 0},
+  {"hombro",  9, 10, 24, 8, 20, false, false, 0},
   {"codo",   11, 12, 25, 8,  5, false, false, 0},
   {"muneca", 22, 13, 26, 1,  1, false, false, 0},
 };

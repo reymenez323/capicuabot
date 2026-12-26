@@ -5,7 +5,7 @@
 | Articulación | Movimiento | Reducción | Pasos completos por vuelta de la articulación |
 |---|---|---:|---:|
 | Cadera | Giro de la base sobre el eje vertical | 4:1 | 800 |
-| Hombro | Cabeceo | 15:1 | 3000 |
+| Hombro | Cabeceo | 20:1 | 4000 |
 | Codo | Cabeceo | 5:1 | 1000 |
 | Muñeca | Giro de la ficha | 1:1 | 200 |
 

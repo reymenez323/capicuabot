@@ -11,11 +11,13 @@ Brazo articulado de 4 grados de libertad más un gripper de mordazas accionado p
 | Eje | Motor | Driver | Holding torque | Torque calculado | Torque de diseño (FS 2) | Reducción | Uso estimado |
 |---|---|---|---:|---:|---:|---:|---:|
 | Cadera (giro de la base) | NEMA 17 17HE19-2004S | TB6600 (DM1) | 55 N·cm | 43.1 N·cm | 86.1 N·cm | 4:1 | 46 % |
-| Hombro | NEMA 17 17HE19-2004S | TB6600 (DM2) | 55 N·cm | 203.2 N·cm | 406.3 N·cm | 15:1 | 58 % |
+| Hombro | NEMA 17 17HE19-2004S | TB6600 (DM2) | 55 N·cm | 203.2 N·cm | 406.3 N·cm | 20:1 | 43 % |
 | Codo | NEMA 17 17HE19-2004S | TB6600 (DM3) | 55 N·cm | 60.8 N·cm | 121.6 N·cm | 5:1 | 52 % |
 | Muñeca (giro de la ficha) | NEMA 14 14HS10-0404S | DRV8825 (DM4) | 14 N·cm | 0.5 N·cm | 1.0 N·cm | 1:1 | 7 % |
 
 Eficiencia supuesta del reductor: 0.85. Detalle en [`Calculos.xlsx`](../hardware/calculos/Calculos.xlsx).
+
+> El hombro usa reducción **20:1**. `Calculos.xlsx` todavía tiene 15:1.
 
 ## Geometría y masas estimadas
 

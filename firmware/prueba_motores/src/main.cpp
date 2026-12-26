@@ -13,7 +13,6 @@ Motor motores[] = {
   {"cadera",   7,    8,    23,   false},
   {"hombro",   9,   10,    24,   false},
   {"codo",    11,   12,    25,   false},
-  {"muneca",  22,   13,    26,   false},
 };
 
 const int ACTIVAR    = LOW;
@@ -61,7 +60,7 @@ Motor *buscarMotor(String nombre) {
 
 void mostrarAyuda() {
   Serial.println("Comandos: on, off, on <motor>, off <motor>, estado, ayuda");
-  Serial.println("Motores:  cadera, hombro, codo, muneca");
+  Serial.println("Motores:  cadera, hombro, codo");
 }
 
 void ejecutar(String texto) {

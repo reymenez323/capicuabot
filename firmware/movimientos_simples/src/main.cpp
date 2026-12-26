@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <Servo.h>
 
 struct Motor {
   String nombre;
@@ -17,7 +18,6 @@ Motor motores[] = {
   {"cadera",  7,  8, 23, 8,  4, false, false, 0},
   {"hombro",  9, 10, 24, 8, 20, false, false, 0},
   {"codo",   11, 12, 25, 8,  5, false, false, 0},
-  {"muneca", 22, 13, 26, 1,  1, false, false, 0},
 };
 
 const int ACTIVAR = LOW;
@@ -30,6 +30,12 @@ const int VELOCIDAD_MAXIMA = 2000;
 const int PASOS_DE_RAMPA = 100;
 
 int velocidad = 400;  // pasos por segundo
+
+const int PIN_MUNECA = 44;
+const int MS_POR_GRADO_MUNECA = 15;
+
+Servo muneca;
+int anguloMuneca = 90;
 
 Motor *buscarMotor(String nombre) {
   for (Motor &motor : motores) {
@@ -129,9 +135,38 @@ void mover(Motor &motor, long pasos) {
                  String(pasosAGrados(motor, motor.posicion), 1) + " grados)");
 }
 
+void activarMuneca() {
+  muneca.write(anguloMuneca);
+  muneca.attach(PIN_MUNECA);
+}
+
+void desactivarMuneca() {
+  muneca.detach();
+}
+
+void moverMuneca(int destino) {
+  if (destino < 0 || destino > 180) {
+    Serial.println("La muneca va de 0 a 180 grados.");
+    return;
+  }
+  activarMuneca();
+
+  while (anguloMuneca != destino) {
+    if (seMandoParar()) {
+      Serial.println("Parado.");
+      break;
+    }
+    anguloMuneca += (destino > anguloMuneca) ? 1 : -1;
+    muneca.write(anguloMuneca);
+    delay(MS_POR_GRADO_MUNECA);
+  }
+  Serial.println("muneca: " + String(anguloMuneca) + " grados");
+}
+
 void mostrarAyuda() {
   Serial.println("mover <motor> <pasos>    ejemplo: mover hombro 200  (negativo = otro sentido)");
   Serial.println("grados <motor> <grados>  ejemplo: grados codo -15");
+  Serial.println("muneca <0-180>           ejemplo: muneca 90");
   Serial.println("velocidad <pasos/s>      ejemplo: velocidad 300");
   Serial.println("on / off [motor]         activa o desactiva los motores");
   Serial.println("cero <motor>             marca la posicion actual como cero");
@@ -147,6 +182,8 @@ void mostrarEstado() {
                    ", posicion " + String(motor.posicion) + " pasos (" +
                    String(pasosAGrados(motor, motor.posicion), 1) + " grados)");
   }
+  Serial.println(String("muneca") + (muneca.attached() ? ": activado" : ": desactivado") +
+                 ", " + String(anguloMuneca) + " grados");
 }
 
 void encenderOApagar(String nombre, bool encender) {
@@ -154,7 +191,13 @@ void encenderOApagar(String nombre, bool encender) {
     for (Motor &motor : motores) {
       encender ? activar(motor) : desactivar(motor);
     }
+    encender ? activarMuneca() : desactivarMuneca();
     Serial.println(encender ? "Todos activados." : "Todos desactivados.");
+    return;
+  }
+  if (nombre == "muneca") {
+    encender ? activarMuneca() : desactivarMuneca();
+    Serial.println(nombre + (encender ? ": activado" : ": desactivado"));
     return;
   }
   Motor *motor = buscarMotor(nombre);
@@ -189,6 +232,12 @@ void ejecutar(String linea) {
     mostrarAyuda();
   } else if (comando == "on" || comando == "off") {
     encenderOApagar(primero, comando == "on");
+  } else if (comando == "muneca") {
+    if (primero == "") {
+      Serial.println("Falta el angulo. Ejemplo: muneca 90");
+    } else {
+      moverMuneca(primero.toInt());
+    }
   } else if (comando == "velocidad") {
     int nueva = primero.toInt();
     if (nueva < VELOCIDAD_MINIMA || nueva > VELOCIDAD_MAXIMA) {

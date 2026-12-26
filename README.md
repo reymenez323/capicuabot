@@ -3,7 +3,7 @@
 Brazo robótico capaz de jugar una partida de dominó 1 contra 1 frente a otro robot: **ve** la mesa, **decide** qué ficha jugar y **la coloca** físicamente.
 
 > Proyecto de la asignatura de Robótica — Trimestre 13.
-> **Diseño actual:** brazo articulado de 4 GDL con motores paso a paso en lazo abierto (sin encoders), gripper de mordazas con servo, Arduino Mega 2560 y cámara USB. Ver [Hardware](docs/04-hardware.md).
+> **Diseño actual:** brazo articulado de 4 GDL con motores paso a paso en cadera, hombro y codo (lazo abierto, sin encoders), servo en la muñeca, gripper de mordazas con servo, Arduino Mega 2560 y cámara USB. Ver [Hardware](docs/04-hardware.md).
 
 ## Objetivo general
 

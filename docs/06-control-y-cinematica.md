@@ -7,7 +7,7 @@
 | Cadera | Giro de la base sobre el eje vertical | 4:1 | 800 |
 | Hombro | Cabeceo | 20:1 | 4000 |
 | Codo | Cabeceo | 5:1 | 1000 |
-| Muñeca | Giro de la ficha | 1:1 | 200 |
+| Muñeca | Giro de la ficha (servo, 0–180°) | 1:1 | — |
 
 Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Longitudes: eslabón 1 = 15 cm, eslabón 2 = 10 cm.
 

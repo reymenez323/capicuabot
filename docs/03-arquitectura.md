@@ -13,10 +13,10 @@ flowchart LR
         UI[Interfaz] <--> ORQ
     end
     CIN -->|Serial / USB| MCU[Arduino Mega 2560]
-    MCU --> DRV[3 × TB6600 + DRV8825]
-    DRV --> MOT[4 motores paso a paso]
+    MCU --> DRV[3 × TB6600]
+    DRV --> MOT[3 motores paso a paso]
     LS[Finales de carrera] --> MCU
-    MCU --> GRIP[Servo del gripper]
+    MCU --> GRIP[Servos de muñeca y gripper]
     ESTOP[Parada de emergencia] --> MOT
 ```
 

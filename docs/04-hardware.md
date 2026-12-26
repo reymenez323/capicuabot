@@ -46,6 +46,8 @@ Eficiencia supuesta del reductor: 0.85. Detalle en [`Calculos.xlsx`](../hardware
 | Paso | 1.8° |
 | Diámetro del eje | 5 mm |
 
+Conexión al TB6600: `A+` negro, `A-` azul, `B+` verde, `B-` rojo. Los pares de bobina son negro-azul y verde-rojo; si se cruzan, el motor no responde a `DIR`.
+
 ## Componentes
 
 | Función | Componente |

@@ -25,9 +25,9 @@ const int HACIA_SWITCH[3] = {HIGH, HIGH, HIGH};  // LOW si prueba_cero dice "inv
 
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch
-const float ANGULO_EN_SWITCH[3] = {0, 0, 0};
-const int SENTIDO[3] = {1, 1, 1};                // -1 si el angulo baja al alejarse del switch
-const int RECORRIDO[3] = {200, 120, 150};        // grados que puede girar desde el switch
+const float ANGULO_EN_SWITCH[3] = {0, -94, 96};  // hombro y codo estimados con una foto
+const int SENTIDO[3] = {1, 1, -1};               // -1 si el angulo baja al alejarse del switch
+const int RECORRIDO[3] = {200, 120, 96};         // grados que puede girar desde el switch
 const float ANGULO_MUNECA_0 = 0;                 // giro de la ficha con la muneca en 0
 const int SENTIDO_MUNECA = 1;
 

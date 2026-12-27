@@ -56,7 +56,7 @@ Conexión al TB6600: `A+` negro, `A-` azul, `B+` verde, `B-` rojo. Los pares de 
 | Drivers de cadera, hombro y codo | 3 × TB6600 (DIP de corriente en 2.0 A) |
 | Muñeca | Servomotor (modelo por confirmar) |
 | Gripper | Mordazas con servomotor MG995 |
-| Homing | 4 × finales de carrera SC790 |
+| Homing | 3 × finales de carrera SC790 (cadera, hombro y codo) |
 | Visión | Cámara USB conectada a la computadora |
 | Fuente principal | S-240-12, 12 V / 20 A |
 | Alimentación de los servos | Buck LM2596 a 6 V |
@@ -69,10 +69,9 @@ Conexión al TB6600: `A+` negro, `A-` azul, `B+` verde, `B-` rojo. Los pares de 
 
 | Pin | Señal |
 |---|---|
-| D2 | Final de carrera LS1 (NO) |
-| D3 | Final de carrera LS2 (NO) |
-| D4 | Final de carrera LS3 (NO) |
-| D5 | Final de carrera LS4 (NO) |
+| D2 | Final de carrera de la cadera, LS1 (NO) |
+| D3 | Final de carrera del hombro, LS2 (NO) |
+| D4 | Final de carrera del codo, LS3 (NO) |
 | D6 | PWM del servo del gripper |
 | D7 / D8 / D23 | Cadera: DIR / PUL / ENA |
 | D9 / D10 / D24 | Hombro: DIR / PUL / ENA |
@@ -95,7 +94,8 @@ Es una estimación conservadora que suma corrientes nominales.
 
 ## Cambios pendientes en el diagrama
 
-- [ ] Instalar físicamente los 4 finales de carrera (todavía no están montados; sin ellos no hay homing).
+- [ ] Instalar físicamente los 3 finales de carrera (sin ellos no hay homing).
+- [ ] Quitar el LS4 del diagrama, ya no se utiliza.
 - [ ] Quitar los 4 encoders AS5600.
 - [ ] Quitar el multiplexor I²C TCA9548A, que solo se usaba para los encoders.
 - [ ] Quitar el DRV8825 y el NEMA 14, y agregar el servo de la muñeca en D44.

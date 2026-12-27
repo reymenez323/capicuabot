@@ -1,0 +1,552 @@
+#include <Arduino.h>
+#include <EEPROM.h>
+#include <Servo.h>
+
+struct Eje {
+  String nombre;
+  int pinDir;
+  int pinPaso;
+  int pinEnable;
+  int pinSwitch;
+  int reduccion;
+  int velocidadRapida;  // pasos por segundo
+  int velocidadLenta;
+  int recorridoMaximo;  // grados
+  bool tieneCero;
+  long posicion;        // pasos desde el cero, alejandose del switch
+};
+
+Eje ejes[] = {
+  // nombre  dir paso ena sw red rapida lenta recorrido
+  {"cadera",  7,  8, 23, 2,  4, 400, 100, 200, false, 0},
+  {"hombro",  9, 10, 24, 3, 20, 400, 100, 120, false, 0},
+  {"codo",   11, 12, 25, 4,  5, 400, 100, 150, false, 0},
+};
+const int CANTIDAD_EJES = 3;
+
+// Primero hombro y codo, para que la base gire con el brazo recogido
+const int ORDEN_CERO[CANTIDAD_EJES] = {1, 2, 0};
+
+const int MICROPASOS = 8;
+const int GRADOS_RETROCESO = 5;
+const int GRADOS_PRUEBA = 5;
+
+const int ACTIVAR = LOW;
+const int DESACTIVAR = HIGH;
+
+const int PIN_DEDOS = 6;
+const int PIN_MUNECA = 44;
+const int DEDOS_ABIERTOS = 0;
+const int MS_POR_GRADO_SERVO = 15;
+
+struct ServoRobot {
+  Servo servo;
+  int pin;
+  int angulo;
+};
+
+ServoRobot muneca = {Servo(), PIN_MUNECA, 0};
+ServoRobot dedos = {Servo(), PIN_DEDOS, DEDOS_ABIERTOS};
+
+// Esto se guarda en la EEPROM y no se pierde al apagar
+struct Calibracion {
+  int version;
+  bool invertido[CANTIDAD_EJES];
+  bool verificado[CANTIDAD_EJES];
+  int muneca0;
+  int muneca90;
+  int dedosAgarre;
+};
+
+const int VERSION_CALIBRACION = 1201;
+const int SIN_CALIBRAR = -1;
+Calibracion calibracion;
+
+void guardarCalibracion() {
+  EEPROM.put(0, calibracion);
+}
+
+void calibracionDeFabrica() {
+  calibracion.version = VERSION_CALIBRACION;
+  for (int i = 0; i < CANTIDAD_EJES; i++) {
+    calibracion.invertido[i] = false;
+    calibracion.verificado[i] = false;
+  }
+  calibracion.muneca0 = 0;
+  calibracion.muneca90 = 90;
+  calibracion.dedosAgarre = SIN_CALIBRAR;
+  guardarCalibracion();
+}
+
+void cargarCalibracion() {
+  EEPROM.get(0, calibracion);
+  if (calibracion.version != VERSION_CALIBRACION) {
+    calibracionDeFabrica();
+  }
+}
+
+int buscarEje(String nombre) {
+  for (int i = 0; i < CANTIDAD_EJES; i++) {
+    if (ejes[i].nombre == nombre) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+String leerLinea() {
+  while (!Serial.available()) {
+  }
+  String linea = Serial.readStringUntil('\n');
+  linea.trim();
+  linea.toLowerCase();
+  return linea;
+}
+
+bool seMandoParar() {
+  if (!Serial.available()) {
+    return false;
+  }
+  delay(20);
+  while (Serial.available()) {
+    Serial.read();
+  }
+  return true;
+}
+
+long gradosAPasos(int i, float grados) {
+  return round(grados * 200.0 * MICROPASOS * ejes[i].reduccion / 360.0);
+}
+
+float pasosAGrados(int i, long pasos) {
+  return pasos * 360.0 / (200.0 * MICROPASOS * ejes[i].reduccion);
+}
+
+void activarMotores() {
+  for (Eje &eje : ejes) {
+    digitalWrite(eje.pinEnable, ACTIVAR);
+  }
+  delay(5);
+}
+
+void desactivarMotores() {
+  for (Eje &eje : ejes) {
+    digitalWrite(eje.pinEnable, DESACTIVAR);
+    eje.tieneCero = false;
+  }
+}
+
+// Se lee varias veces para ignorar el ruido de los motores
+bool switchPresionado(int i) {
+  for (int lectura = 0; lectura < 5; lectura++) {
+    if (digitalRead(ejes[i].pinSwitch) == HIGH) {
+      return false;
+    }
+    delayMicroseconds(100);
+  }
+  return true;
+}
+
+enum Resultado { TERMINO, TOCO_SWITCH, PARADO };
+
+Resultado girar(int i, bool haciaSwitch, long pasos, int velocidad) {
+  Eje &eje = ejes[i];
+  digitalWrite(eje.pinDir, (haciaSwitch != calibracion.invertido[i]) ? HIGH : LOW);
+  delay(1);
+
+  for (long n = 0; n < pasos; n++) {
+    if (seMandoParar()) {
+      Serial.println("Parado.");
+      return PARADO;
+    }
+    if (haciaSwitch && switchPresionado(i)) {
+      return TOCO_SWITCH;
+    }
+    digitalWrite(eje.pinPaso, HIGH);
+    delayMicroseconds(10);
+    digitalWrite(eje.pinPaso, LOW);
+    delayMicroseconds(1000000L / velocidad);
+    eje.posicion += haciaSwitch ? -1 : 1;
+  }
+  return TERMINO;
+}
+
+bool alejarseDelSwitch(int i, int velocidad) {
+  if (girar(i, false, gradosAPasos(i, GRADOS_RETROCESO), velocidad) == PARADO) {
+    return false;
+  }
+  if (switchPresionado(i)) {
+    Serial.println("  ERROR: el switch sigue presionado despues de alejarse.");
+    return false;
+  }
+  return true;
+}
+
+bool buscarSwitch(int i, float gradosMaximos, int velocidad) {
+  Resultado resultado = girar(i, true, gradosAPasos(i, gradosMaximos), velocidad);
+  if (resultado == TERMINO) {
+    Serial.println("  ERROR: no toco el switch en " + String(gradosMaximos, 0) + " grados.");
+  }
+  return resultado == TOCO_SWITCH;
+}
+
+bool hacerCero(int i) {
+  Eje &eje = ejes[i];
+  bool teniaCero = eje.tieneCero;
+  eje.tieneCero = false;
+
+  Serial.println("Cero de " + eje.nombre);
+  activarMotores();
+
+  if (switchPresionado(i) && !alejarseDelSwitch(i, eje.velocidadLenta)) {
+    return false;
+  }
+
+  Serial.println("  1. Busqueda rapida");
+  if (!buscarSwitch(i, eje.recorridoMaximo, eje.velocidadRapida)) {
+    return false;
+  }
+  long primerToque = eje.posicion;
+
+  if (!alejarseDelSwitch(i, eje.velocidadRapida)) {
+    return false;
+  }
+
+  Serial.println("  2. Busqueda lenta");
+  if (!buscarSwitch(i, GRADOS_RETROCESO * 2, eje.velocidadLenta)) {
+    return false;
+  }
+
+  long diferencia = eje.posicion - primerToque;
+  Serial.println("  Entre los dos toques: " + String(diferencia) + " pasos (" +
+                 String(pasosAGrados(i, diferencia), 2) + " grados)");
+  if (teniaCero) {
+    Serial.println("  Contra el cero anterior: " + String(eje.posicion) + " pasos (" +
+                   String(pasosAGrados(i, eje.posicion), 2) + " grados)");
+  }
+
+  eje.posicion = 0;
+  eje.tieneCero = true;
+  Serial.println("  Listo, " + eje.nombre + " queda fijo.");
+  return true;
+}
+
+void hacerCeroTodos() {
+  for (int i = 0; i < CANTIDAD_EJES; i++) {
+    if (!calibracion.verificado[i]) {
+      Serial.println("Falta verificar el sentido. Escribe: probar " + ejes[i].nombre);
+      return;
+    }
+  }
+  for (int i : ORDEN_CERO) {
+    if (!hacerCero(i)) {
+      Serial.println("Cero cancelado. Los motores siguen activados.");
+      return;
+    }
+  }
+  Serial.println("Los tres ejes tienen cero.");
+}
+
+bool probarSwitch(int i) {
+  if (switchPresionado(i)) {
+    Serial.println("El switch de " + ejes[i].nombre + " ya aparece presionado. Aleja el eje o revisa el cable.");
+    return false;
+  }
+  Serial.println("Presiona con la mano el switch de " + ejes[i].nombre + " (cualquier tecla cancela)");
+
+  int otroAvisado = -1;
+  while (!switchPresionado(i)) {
+    if (seMandoParar()) {
+      Serial.println("Cancelado.");
+      return false;
+    }
+    for (int otro = 0; otro < CANTIDAD_EJES; otro++) {
+      if (otro != i && otro != otroAvisado && switchPresionado(otro)) {
+        Serial.println("Ese esta conectado como switch de " + ejes[otro].nombre + ".");
+        otroAvisado = otro;
+      }
+    }
+  }
+  Serial.println("Switch bien. Sueltalo y quita la mano.");
+  while (switchPresionado(i)) {
+  }
+  delay(2000);
+  return true;
+}
+
+void probarEje(int i) {
+  calibracion.verificado[i] = false;
+  ejes[i].tieneCero = false;
+  guardarCalibracion();
+
+  if (!probarSwitch(i)) {
+    return;
+  }
+  activarMotores();
+
+  while (true) {
+    Serial.println("Moviendo " + ejes[i].nombre + " " + String(GRADOS_PRUEBA) + " grados...");
+    Resultado resultado = girar(i, true, gradosAPasos(i, GRADOS_PRUEBA), ejes[i].velocidadRapida);
+    if (resultado == PARADO) {
+      return;
+    }
+    if (resultado == TOCO_SWITCH) {
+      Serial.println("Toco su switch.");
+      break;
+    }
+
+    Serial.println("Se acerco al switch? (s / n / salir)");
+    String respuesta = leerLinea();
+    if (respuesta == "s") {
+      break;
+    }
+    if (respuesta != "n") {
+      Serial.println("Prueba cancelada.");
+      return;
+    }
+    calibracion.invertido[i] = !calibracion.invertido[i];
+    Serial.println("Sentido invertido. Se prueba otra vez.");
+  }
+
+  calibracion.verificado[i] = true;
+  guardarCalibracion();
+  Serial.println("Sentido de " + ejes[i].nombre + " guardado.");
+}
+
+void verSwitches() {
+  Serial.println("Presiona los switches. Cualquier tecla para salir.");
+  bool anterior[CANTIDAD_EJES] = {false, false, false};
+  while (!seMandoParar()) {
+    for (int i = 0; i < CANTIDAD_EJES; i++) {
+      bool ahora = switchPresionado(i);
+      if (ahora != anterior[i]) {
+        Serial.println(ejes[i].nombre + (ahora ? ": presionado" : ": suelto"));
+        anterior[i] = ahora;
+      }
+    }
+    delay(20);
+  }
+}
+
+void moverEje(int i, float grados) {
+  Eje &eje = ejes[i];
+  if (!eje.tieneCero) {
+    Serial.println("Primero haz el cero de " + eje.nombre + ".");
+    return;
+  }
+  long destino = eje.posicion + gradosAPasos(i, grados);
+  if (destino < 0 || destino > gradosAPasos(i, eje.recorridoMaximo)) {
+    Serial.println("Fuera de rango. Va de 0 a " + String(eje.recorridoMaximo) + " grados.");
+    return;
+  }
+  girar(i, grados < 0, labs(destino - eje.posicion), eje.velocidadRapida);
+  Serial.println(eje.nombre + ": " + String(pasosAGrados(i, eje.posicion), 1) + " grados");
+}
+
+void moverServo(ServoRobot &s, int destino) {
+  if (destino < 0 || destino > 180) {
+    Serial.println("El servo va de 0 a 180.");
+    return;
+  }
+  s.servo.write(s.angulo);
+  if (!s.servo.attached()) {
+    s.servo.attach(s.pin);
+  }
+  while (s.angulo != destino) {
+    if (seMandoParar()) {
+      Serial.println("Parado.");
+      break;
+    }
+    s.angulo += (destino > s.angulo) ? 1 : -1;
+    s.servo.write(s.angulo);
+    delay(MS_POR_GRADO_SERVO);
+  }
+  Serial.println("Servo en " + String(s.angulo));
+}
+
+// "40" va a ese angulo, "+5" o "-5" se mueve desde donde esta
+void ajustarServo(ServoRobot &s, String valor) {
+  bool relativo = valor.startsWith("+") || valor.startsWith("-");
+  int numero = valor.toInt();
+  moverServo(s, relativo ? s.angulo + numero : numero);
+}
+
+void guardarMuneca(String posicion) {
+  if (posicion == "0") {
+    calibracion.muneca0 = muneca.angulo;
+    calibracion.muneca90 = muneca.angulo + (muneca.angulo <= 90 ? 90 : -90);
+  } else if (posicion == "90") {
+    int separacion = abs(muneca.angulo - calibracion.muneca0);
+    if (separacion < 75 || separacion > 105) {
+      Serial.println("No se guardo: hay " + String(separacion) + " grados hasta la posicion 0 y deben ser cerca de 90.");
+      return;
+    }
+    calibracion.muneca90 = muneca.angulo;
+  } else {
+    Serial.println("Usa: guardar muneca 0, o guardar muneca 90");
+    return;
+  }
+  guardarCalibracion();
+  Serial.println("Muneca guardada: 0 = " + String(calibracion.muneca0) +
+                 ", 90 = " + String(calibracion.muneca90));
+}
+
+void guardarAgarre() {
+  if (dedos.angulo == DEDOS_ABIERTOS) {
+    Serial.println("Los dedos estan abiertos. Cierralos sobre una ficha primero.");
+    return;
+  }
+  calibracion.dedosAgarre = dedos.angulo;
+  guardarCalibracion();
+  Serial.println("Agarre guardado: " + String(calibracion.dedosAgarre));
+}
+
+void agarrar() {
+  if (calibracion.dedosAgarre == SIN_CALIBRAR) {
+    Serial.println("Falta calibrar el agarre. Usa: servo dedos +5, y luego guardar agarre");
+    return;
+  }
+  moverServo(dedos, calibracion.dedosAgarre);
+}
+
+void mostrarAyuda() {
+  Serial.println();
+  Serial.println("switches               ver los limit switches en vivo");
+  Serial.println("probar [eje]           verificar switch y sentido de giro");
+  Serial.println("invertir <eje>         cambiar el sentido de giro");
+  Serial.println("cero [eje]             hacer cero");
+  Serial.println("mover <eje> <grados>   mover despues del cero (ej: mover codo 30)");
+  Serial.println("on / off               activar o soltar los motores");
+  Serial.println("servo <muneca|dedos> <angulo, +n o -n>");
+  Serial.println("guardar muneca 0 | guardar muneca 90 | guardar agarre");
+  Serial.println("muneca 0 | muneca 90 | abrir | agarrar");
+  Serial.println("estado | borrar | ayuda");
+  Serial.println("Ejes: cadera, hombro, codo. Cualquier tecla detiene un movimiento.");
+}
+
+void mostrarEstado() {
+  for (int i = 0; i < CANTIDAD_EJES; i++) {
+    Serial.print(ejes[i].nombre + ": sentido ");
+    Serial.print(calibracion.verificado[i] ? "verificado" : "SIN VERIFICAR");
+    Serial.print(calibracion.invertido[i] ? " (invertido)" : "");
+    Serial.print(switchPresionado(i) ? ", switch presionado, " : ", switch suelto, ");
+    if (ejes[i].tieneCero) {
+      Serial.println(String(pasosAGrados(i, ejes[i].posicion), 1) + " grados");
+    } else {
+      Serial.println("sin cero");
+    }
+  }
+  Serial.println("muneca: 0 = " + String(calibracion.muneca0) + ", 90 = " + String(calibracion.muneca90));
+  Serial.print("dedos: abiertos = 0, agarre = ");
+  Serial.println(calibracion.dedosAgarre == SIN_CALIBRAR ? String("sin calibrar")
+                                                         : String(calibracion.dedosAgarre));
+}
+
+void comandoDeEje(String comando, String nombre, String valor) {
+  int i = buscarEje(nombre);
+  if (i < 0) {
+    Serial.println("Ese eje no existe. Usa cadera, hombro o codo.");
+  } else if (comando == "probar") {
+    probarEje(i);
+  } else if (comando == "invertir") {
+    calibracion.invertido[i] = !calibracion.invertido[i];
+    calibracion.verificado[i] = false;
+    ejes[i].tieneCero = false;
+    guardarCalibracion();
+    Serial.println("Sentido invertido. Escribe: probar " + nombre);
+  } else if (comando == "mover") {
+    moverEje(i, valor.toFloat());
+  } else if (!calibracion.verificado[i]) {
+    Serial.println("Falta verificar el sentido. Escribe: probar " + nombre);
+  } else if (!hacerCero(i)) {
+    Serial.println("Cero cancelado. Los motores siguen activados.");
+  }
+}
+
+void ejecutar(String linea) {
+  String partes[3];
+  int cantidad = 0;
+  while (linea != "" && cantidad < 3) {
+    int espacio = linea.indexOf(' ');
+    partes[cantidad++] = (espacio < 0) ? linea : linea.substring(0, espacio);
+    linea = (espacio < 0) ? "" : linea.substring(espacio + 1);
+    linea.trim();
+  }
+  String comando = partes[0];
+
+  if (comando == "") {
+    return;
+  } else if (comando == "ayuda") {
+    mostrarAyuda();
+  } else if (comando == "estado") {
+    mostrarEstado();
+  } else if (comando == "switches") {
+    verSwitches();
+  } else if (comando == "on") {
+    activarMotores();
+    Serial.println("Motores activados.");
+  } else if (comando == "off") {
+    desactivarMotores();
+    Serial.println("Motores sueltos. Hay que volver a hacer cero.");
+  } else if (comando == "borrar") {
+    calibracionDeFabrica();
+    for (Eje &eje : ejes) {
+      eje.tieneCero = false;
+    }
+    Serial.println("Calibracion borrada.");
+  } else if (comando == "cero" && partes[1] == "") {
+    hacerCeroTodos();
+  } else if (comando == "probar" && partes[1] == "") {
+    for (int i : ORDEN_CERO) {
+      probarEje(i);
+      if (!calibracion.verificado[i]) {
+        return;
+      }
+    }
+  } else if (comando == "cero" || comando == "probar" || comando == "invertir" || comando == "mover") {
+    comandoDeEje(comando, partes[1], partes[2]);
+  } else if (comando == "servo" && partes[1] == "muneca" && partes[2] != "") {
+    ajustarServo(muneca, partes[2]);
+  } else if (comando == "servo" && partes[1] == "dedos" && partes[2] != "") {
+    ajustarServo(dedos, partes[2]);
+  } else if (comando == "guardar" && partes[1] == "muneca") {
+    guardarMuneca(partes[2]);
+  } else if (comando == "guardar" && partes[1] == "agarre") {
+    guardarAgarre();
+  } else if (comando == "muneca" && partes[1] == "0") {
+    moverServo(muneca, calibracion.muneca0);
+  } else if (comando == "muneca" && partes[1] == "90") {
+    moverServo(muneca, calibracion.muneca90);
+  } else if (comando == "abrir") {
+    moverServo(dedos, DEDOS_ABIERTOS);
+  } else if (comando == "agarrar") {
+    agarrar();
+  } else {
+    Serial.println("Comando desconocido. Escribe: ayuda");
+  }
+}
+
+void setup() {
+  for (Eje &eje : ejes) {
+    digitalWrite(eje.pinEnable, DESACTIVAR);
+    pinMode(eje.pinEnable, OUTPUT);
+    pinMode(eje.pinDir, OUTPUT);
+    pinMode(eje.pinPaso, OUTPUT);
+    pinMode(eje.pinSwitch, INPUT_PULLUP);
+  }
+
+  Serial.begin(115200);
+  Serial.setTimeout(200);
+
+  cargarCalibracion();
+  muneca.angulo = calibracion.muneca0;
+
+  Serial.println("Prueba de cero y calibracion. Los motores estan sueltos.");
+  mostrarAyuda();
+}
+
+void loop() {
+  if (Serial.available()) {
+    ejecutar(leerLinea());
+  }
+}

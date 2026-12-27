@@ -7,7 +7,7 @@
 | Cadera | Giro de la base sobre el eje vertical | 4:1 | 800 |
 | Hombro | Cabeceo | 20:1 | 4000 |
 | Codo | Cabeceo | 5:1 | 1000 |
-| Muñeca | Giro de la ficha (servo, 0–180°) | 1:1 | — |
+| Muñeca | Giro de la ficha (servo, 90° de recorrido) | 1:1 | — |
 
 Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Longitudes: eslabón 1 = 15 cm, eslabón 2 = 10 cm.
 
@@ -21,6 +21,22 @@ No hay encoders, así que la posición de cada articulación se conoce **contand
 - Aplicar límites de recorrido por software en cada articulación.
 - Acercarse a los puntos de precisión siempre desde el mismo sentido, para reducir el efecto del backlash.
 - Verificar con la cámara que la ficha quedó donde se esperaba: es la única realimentación sobre el resultado.
+
+## Homing y calibración
+
+El proyecto [`firmware/prueba_cero`](../firmware/prueba_cero/src/main.cpp) sirve para comprobarlo. Orden: hombro, codo y cadera. En cada eje:
+
+1. Se acerca al final de carrera a velocidad normal (400 pasos/s).
+2. Retrocede 5°.
+3. Vuelve a acercarse a 100 pasos/s. Ese segundo toque es el cero.
+4. Queda energizado mientras los demás ejes hacen cero.
+
+Antes del primer homing hay que verificar el switch y el sentido de giro de cada eje. El sentido y las posiciones de los servos se guardan en la EEPROM.
+
+| Servo | Posiciones |
+|---|---|
+| Muñeca | 0° y 90° |
+| Dedos | 0 = totalmente abierto; el ángulo de agarre se calibra con una ficha |
 
 ## Qué debe resolver
 

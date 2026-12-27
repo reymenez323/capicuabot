@@ -27,13 +27,6 @@ void mostrarAyuda() {
   Serial.println("Para detener un movimiento, escriban cualquier cosa.");
 }
 
-bool hayEcuaciones() {
-  if (!ECUACIONES_LISTAS) {
-    Serial.println("Faltan las ecuaciones en cinematica.cpp");
-  }
-  return ECUACIONES_LISTAS;
-}
-
 bool sePuedeMover() {
   if (!MEDIDAS_LISTAS) {
     Serial.println("Faltan las medidas en configuracion.h");
@@ -87,9 +80,7 @@ void probarInversa(Punto destino) {
 void mostrarDondeEsta() {
   Angulos angulos = dondeEstaElBrazo();
   mostrarAngulos(angulos);
-  if (hayEcuaciones()) {
-    mostrarPunto(cinematicaDirecta(angulos));
-  }
+  mostrarPunto(cinematicaDirecta(angulos));
 }
 
 // Saca la primera palabra de la linea
@@ -123,13 +114,13 @@ void ejecutarComando() {
   if (comando == "cero") {
     hacerCero();
   } else if (comando == "ir") {
-    if (leerNumeros(n) && hayEcuaciones() && sePuedeMover()) irAlPunto({n[0], n[1], n[2], n[3]});
+    if (leerNumeros(n) && sePuedeMover()) irAlPunto({n[0], n[1], n[2], n[3]});
   } else if (comando == "angulos") {
     if (leerNumeros(n) && sePuedeMover()) moverBrazo({n[0], n[1], n[2], n[3]});
   } else if (comando == "directa") {
-    if (leerNumeros(n) && hayEcuaciones()) mostrarPunto(cinematicaDirecta({n[0], n[1], n[2], n[3]}));
+    if (leerNumeros(n)) mostrarPunto(cinematicaDirecta({n[0], n[1], n[2], n[3]}));
   } else if (comando == "inversa") {
-    if (leerNumeros(n) && hayEcuaciones()) probarInversa({n[0], n[1], n[2], n[3]});
+    if (leerNumeros(n)) probarInversa({n[0], n[1], n[2], n[3]});
   } else if (comando == "donde") {
     if (sePuedeMover()) mostrarDondeEsta();
   } else if (comando == "abrir") {

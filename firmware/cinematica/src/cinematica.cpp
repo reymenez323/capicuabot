@@ -2,54 +2,51 @@
 #include "cinematica.h"
 #include "configuracion.h"
 
-// Trigonometria en grados
-float seno(float grados) { return sin(radians(grados)); }
-float coseno(float grados) { return cos(radians(grados)); }
-float arcocoseno(float valor) { return degrees(acos(valor)); }
-float arcotangente2(float y, float x) { return degrees(atan2(y, x)); }
+const float L1 = ALTURA_HOMBRO;
+const float L2 = ESLABON_1;
+const float L3 = ESLABON_2;
 
-// Medidas con los nombres de la tabla DH
-const float d1 = ALTURA_HOMBRO;
-const float a1 = DISTANCIA_HOMBRO;
-const float a2 = ESLABON_1;
-const float a3 = ESLABON_2;
-const float h = LARGO_GRIPPER;  // el gripper cuelga, se resta en z
+// q1 = cadera, q2 = hombro, q3 = codo, q4 = muneca
+// Con q2 = 0 el primer eslabon queda horizontal, y al aumentar baja.
+// Con q3 = 0 el brazo queda estirado, y al aumentar el segundo eslabon baja.
 
 Punto cinematicaDirecta(Angulos angulos) {
-  float t1 = angulos.cadera;
-  float t2 = angulos.hombro;
-  float t3 = angulos.codo;
-  float t4 = angulos.muneca;
+  float q1 = radians(angulos.cadera);
+  float q2 = radians(angulos.hombro);
+  float q3 = radians(angulos.codo);
 
-  Punto punto = {0, 0, 0, 0};
+  float alcance = L2 * cos(q2) + L3 * cos(q2 + q3);
 
-  // ===== ECUACIONES DE LA DIRECTA =====
-
-  // punto.x =
-  // punto.y =
-  // punto.z =
-  // punto.giro =
-
-  // ====================================
-
+  Punto punto;
+  punto.x = alcance * cos(q1);
+  punto.y = alcance * sin(q1);
+  punto.z = L1 - L2 * sin(q2) - L3 * sin(q2 + q3) - LARGO_GRIPPER;
+  punto.giro = angulos.cadera + angulos.muneca;
   return punto;
 }
 
 bool cinematicaInversa(Punto punto, Angulos &angulos) {
-  float x = punto.x;
-  float y = punto.y;
-  float z = punto.z;
-  float giro = punto.giro;
+  // Las ecuaciones llegan a la muneca, que esta encima de la punta de los dedos
+  float Px = punto.x;
+  float Py = punto.y;
+  float Pz = punto.z + LARGO_GRIPPER;
 
-  // ===== ECUACIONES DE LA INVERSA =====
-  // Si el brazo no llega a ese punto: return false;
+  float alcance = sqrt(Px * Px + Py * Py);
+  float bajada = L1 - Pz;
 
-  // angulos.cadera =
-  // angulos.hombro =
-  // angulos.codo =
-  // angulos.muneca =
+  float cosQ3 = (alcance * alcance + bajada * bajada - L2 * L2 - L3 * L3) / (2 * L2 * L3);
+  if (cosQ3 < -1 || cosQ3 > 1) {
+    return false;  // muy lejos o muy cerca
+  }
+  float senQ3 = sqrt(1 - cosQ3 * cosQ3);
 
-  // ====================================
+  float q1 = atan2(Py, Px);
+  float q3 = atan2(senQ3, cosQ3);
+  float q2 = atan2(bajada, alcance) - atan2(L3 * senQ3, L2 + L3 * cosQ3);
 
+  angulos.cadera = degrees(q1);
+  angulos.hombro = degrees(q2);
+  angulos.codo = degrees(q3);
+  angulos.muneca = punto.giro - angulos.cadera;  // para que la ficha quede con el giro pedido
   return true;
 }

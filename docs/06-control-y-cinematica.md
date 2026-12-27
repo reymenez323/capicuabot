@@ -57,10 +57,22 @@ El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve l
 
 | Archivo | Contenido |
 |---|---|
-| `cinematica.cpp` | Ecuaciones de la directa y la inversa (por completar) |
+| `cinematica.cpp` | Ecuaciones de la directa y la inversa |
 | `configuracion.h` | Medidas del brazo, ángulos en los switches, recorridos y velocidades |
 | `motores.cpp` | Cero, motores y servos |
 | `main.cpp` | Comandos |
+
+Ecuaciones de la inversa, con `L1` = altura del hombro, `L2` y `L3` = eslabones, y `P` = posición de la muñeca (la punta de los dedos más el largo del gripper en z):
+
+```
+D  = (Px² + Py² + (L1 - Pz)² - L2² - L3²) / (2·L2·L3)
+q1 = atan2(Py, Px)
+q3 = atan2(√(1 - D²), D)
+q2 = atan2(L1 - Pz, √(Px² + Py²)) - atan2(L3·sen(q3), L2 + L3·cos(q3))
+q4 = giro - q1
+```
+
+`q2` y `q3` aumentan hacia abajo, y la solución siempre es con el codo arriba. Suponen que los ejes de la cadera y del hombro se cruzan; falta confirmarlo en el CAD.
 
 Antes de moverse comprueba que la directa y la inversa coincidan y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 
@@ -101,7 +113,7 @@ Protocolo propuesto por serial (USB), con confirmación de cada comando:
 ## Tareas
 
 - [ ] Modelo cinemático del brazo
-- [ ] Cinemática directa e inversa, con pruebas
+- [ ] Cinemática directa e inversa, con pruebas (ecuaciones listas; falta probar en el robot)
 - [ ] Simulación antes de mover el brazo real
 - [ ] Firmware: homing, límites, rampas y control del servo
 - [ ] Medir repetibilidad, backlash y pérdida de pasos

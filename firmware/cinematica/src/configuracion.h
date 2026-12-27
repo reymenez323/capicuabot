@@ -1,18 +1,19 @@
 #pragma once
 
-// Cambien estos dos a true cuando terminen cada parte.
+// Cambienlo a true cuando esten todas las medidas.
 // Mientras tanto el robot no se mueve.
-const bool ECUACIONES_LISTAS = false;
 const bool MEDIDAS_LISTAS = false;
 
 // Medidas del brazo en milimetros
 const float ALTURA_HOMBRO = 0;     // MEDIR: de la mesa al hombro
-const float DISTANCIA_HOMBRO = 0;  // MEDIR: horizontal, de la cadera al hombro
 const float ESLABON_1 = 150;       // del hombro al codo
 const float ESLABON_2 = 100;       // del codo a la muneca
 const float LARGO_GRIPPER = 0;     // MEDIR: de la muneca a la punta de los dedos
 
-// Angulo (el de las ecuaciones) que tiene cada eje cuando toca su switch
+// Angulo de las ecuaciones que tiene cada eje cuando toca su switch.
+// Cadera: 0 apunta hacia x. Hombro: 0 es horizontal, -90 es hacia arriba.
+// Codo: 0 es el brazo estirado, 90 es doblado en escuadra.
+// Muneca: 0 es la ficha alineada con el brazo.
 const float CADERA_EN_SWITCH = 0;  // MEDIR
 const float HOMBRO_EN_SWITCH = 0;  // MEDIR
 const float CODO_EN_SWITCH = 0;    // MEDIR

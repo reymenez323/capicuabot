@@ -22,7 +22,10 @@ const int PASOS_POR_VUELTA = 1600;  // del motor: 200 pasos con micropaso de 1/8
 // Falta medir estos valores. Al terminar, cambiar MEDIDAS_LISTAS a true
 const bool MEDIDAS_LISTAS = false;
 const int HACIA_SWITCH[3] = {HIGH, HIGH, HIGH};  // LOW si prueba_cero dice "invertido"
-const float ANGULO_EN_SWITCH[3] = {0, 0, 0};     // angulo del eje cuando toca el switch
+
+// El switch no esta en el cero de las coordenadas. Este es el angulo
+// de las ecuaciones que tiene cada eje cuando toca su switch
+const float ANGULO_EN_SWITCH[3] = {0, 0, 0};
 const int SENTIDO[3] = {1, 1, 1};                // -1 si el angulo baja al alejarse del switch
 const int RECORRIDO[3] = {200, 120, 150};        // grados que puede girar desde el switch
 const float ANGULO_MUNECA_0 = 0;                 // giro de la ficha con la muneca en 0
@@ -119,7 +122,16 @@ void hacerCero() {
 
   // Primero hombro y codo, para girar la cadera con el brazo recogido
   ceroHecho = ceroDe(1) && ceroDe(2) && ceroDe(0);
-  Serial.println(ceroHecho ? "LISTO" : "ERROR: no se completo el cero");
+  if (!ceroHecho) {
+    Serial.println("ERROR: no se completo el cero");
+    return;
+  }
+
+  if (!muneca.attached()) {
+    muneca.write(MUNECA_0);
+    muneca.attach(44);
+  }
+  Serial.println("LISTO");
 }
 
 bool moverServo(Servo &servo, int destino) {
@@ -223,13 +235,37 @@ void irAlPunto(float x, float y, float z, float giro) {
     return;
   }
 
-  if (!muneca.attached()) {
-    muneca.write(MUNECA_0);
-    muneca.attach(44);
-  }
   int destinoMuneca = round(MUNECA_0 + gradosMuneca * (MUNECA_90 - MUNECA_0) / 90);
   bool llego = moverServo(muneca, destinoMuneca) && moverMotores(destino);
   Serial.println(llego ? "LISTO" : "ERROR: detenido");
+}
+
+// Cinematica directa: calcula donde estan los dedos segun los pasos dados
+void mostrarPosicion() {
+  if (!ceroHecho) {
+    Serial.println("ERROR: falta hacer cero");
+    return;
+  }
+
+  float q[3];
+  for (int i = 0; i < 3; i++) {
+    float girado = posicion[i] * 360.0 / PASOS_POR_VUELTA / REDUCCION[i];
+    q[i] = ANGULO_EN_SWITCH[i] + SENTIDO[i] * girado;
+  }
+  float giradoMuneca = (muneca.read() - MUNECA_0) * 90.0 / (MUNECA_90 - MUNECA_0);
+  float q4 = ANGULO_MUNECA_0 + SENTIDO_MUNECA * giradoMuneca;
+
+  float hombro = radians(q[1]);
+  float codo = radians(q[1] + q[2]);
+  float r = L2 * cos(hombro) + L3 * cos(codo);
+
+  float x = r * cos(radians(q[0]));
+  float y = r * sin(radians(q[0]));
+  float z = L1 - L2 * sin(hombro) - L3 * sin(codo) - GRIPPER;
+  float giro = q[0] + q4;
+
+  Serial.println(String(x, 1) + " " + String(y, 1) + " " + String(z, 1) + " " + String(giro, 1));
+  Serial.println("LISTO");
 }
 
 // Separa los cuatro numeros y va al punto
@@ -257,7 +293,7 @@ void setup() {
     pinMode(SWITCH[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
-  Serial.println("Comandos: cero, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
+  Serial.println("Comandos: cero, donde, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
 }
 
 void loop() {
@@ -268,6 +304,8 @@ void loop() {
 
   if (linea == "cero") {
     hacerCero();
+  } else if (linea == "donde") {
+    mostrarPosicion();
   } else if (linea == "abrir") {
     moverDedos(DEDOS_ABIERTOS);
   } else if (linea == "cerrar") {

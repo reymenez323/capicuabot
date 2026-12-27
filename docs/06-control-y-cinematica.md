@@ -67,6 +67,8 @@ q4 = giro - q1
 
 `q2` y `q3` aumentan hacia abajo, y la solución siempre es con el codo arriba. Suponen que los ejes de la cadera y del hombro se cruzan; falta confirmarlo en el CAD.
 
+El cero de los switches no es el cero de las coordenadas. `ANGULO_EN_SWITCH` guarda el ángulo de las ecuaciones que tiene cada eje al tocar su switch. El origen de las coordenadas está sobre el eje de la cadera, a la altura desde donde se midió `L1`.
+
 Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 
 ## Secuencia de pick & place
@@ -104,7 +106,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z giro`, en milímetros y grados. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z giro`, en milímetros y grados. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

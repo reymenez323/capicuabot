@@ -19,17 +19,15 @@ const int SWITCH[3] = {2, 3, 4};
 const int REDUCCION[3] = {4, 20, 5};
 const int PASOS_POR_VUELTA = 1600;  // del motor: 200 pasos con micropaso de 1/8
 
-// Falta medir estos valores. Al terminar, cambiar MEDIDAS_LISTAS a true
-const bool MEDIDAS_LISTAS = false;
 const int HACIA_SWITCH[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercarse al switch
 
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch
-const float ANGULO_EN_SWITCH[3] = {0, -94, 96};  // hombro y codo estimados con una foto
+const float ANGULO_EN_SWITCH[3] = {0, -94, 96};
 const int SENTIDO[3] = {1, 1, -1};               // -1 si el angulo baja al alejarse del switch
-const int RECORRIDO[3] = {200, 120, 96};         // grados que puede girar desde el switch
-const float ANGULO_MUNECA_0 = 0;                 // giro de la ficha con la muneca en 0
-const int SENTIDO_MUNECA = 1;
+const int RECORRIDO[3] = {90, 120, 96};          // grados que puede girar desde el switch
+const float ANGULO_MUNECA_0 = 0;                 // la ficha queda en la direccion del brazo
+const int SENTIDO_MUNECA = -1;                   // gira en sentido horario
 
 // ----- Servos -----
 const int MUNECA_0 = 10;
@@ -113,10 +111,6 @@ bool ceroDe(int i) {
 
 void hacerCero() {
   ceroHecho = false;
-  if (!MEDIDAS_LISTAS) {
-    Serial.println("ERROR: faltan medidas");
-    return;
-  }
   for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], LOW);
   delay(5);
 

@@ -22,7 +22,8 @@ Eficiencia supuesta del reductor: 0.85. Detalle en [`Calculos.xlsx`](../hardware
 ## Geometría y masas estimadas
 
 - Eslabón 1 (hombro → codo): **15 cm**
-- Eslabón 2 (codo → muñeca/punta): **10 cm**
+- Eslabón 2 (codo → muñeca): **9 cm** (`Calculos.xlsx` usa 10 cm)
+- Altura del hombro: **9.737 cm**
 
 | Elemento | Masa estimada |
 |---|---:|

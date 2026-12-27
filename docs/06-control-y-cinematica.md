@@ -9,7 +9,7 @@
 | Codo | Cabeceo | 5:1 | 1000 |
 | Muñeca | Giro de la ficha (servo, 90° de recorrido) | 1:1 | — |
 
-Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Longitudes: eslabón 1 = 15 cm, eslabón 2 = 10 cm.
+Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Medidas: altura del hombro = 9.737 cm, eslabón 1 = 15 cm, eslabón 2 = 9 cm.
 
 ## Control en lazo abierto
 

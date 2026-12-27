@@ -5,9 +5,9 @@
 const bool MEDIDAS_LISTAS = false;
 
 // Medidas del brazo en milimetros
-const float ALTURA_HOMBRO = 0;     // MEDIR: de la mesa al hombro
-const float ESLABON_1 = 150;       // del hombro al codo
-const float ESLABON_2 = 100;       // del codo a la muneca
+const float ALTURA_HOMBRO = 97.37; // L1, de la mesa al hombro
+const float ESLABON_1 = 150;       // L2, del hombro al codo
+const float ESLABON_2 = 90;        // L3, del codo a la muneca
 const float LARGO_GRIPPER = 0;     // MEDIR: de la muneca a la punta de los dedos
 
 // Angulo de las ecuaciones que tiene cada eje cuando toca su switch.

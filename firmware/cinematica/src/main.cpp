@@ -21,7 +21,7 @@ const int PASOS_POR_VUELTA = 1600;  // del motor: 200 pasos con micropaso de 1/8
 
 // Falta medir estos valores. Al terminar, cambiar MEDIDAS_LISTAS a true
 const bool MEDIDAS_LISTAS = false;
-const int HACIA_SWITCH[3] = {HIGH, HIGH, HIGH};  // LOW si prueba_cero dice "invertido"
+const int HACIA_SWITCH[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercarse al switch
 
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch

@@ -37,7 +37,6 @@ const int DESACTIVAR = HIGH;
 
 const int PIN_DEDOS = 6;
 const int PIN_MUNECA = 44;
-const int DEDOS_ABIERTOS = 0;
 const int MS_POR_GRADO_SERVO = 15;
 
 struct ServoRobot {
@@ -48,7 +47,7 @@ struct ServoRobot {
 };
 
 ServoRobot muneca = {Servo(), PIN_MUNECA, 0, false};
-ServoRobot dedos = {Servo(), PIN_DEDOS, DEDOS_ABIERTOS, false};
+ServoRobot dedos = {Servo(), PIN_DEDOS, 0, false};
 
 // Esto se guarda en la EEPROM y no se pierde al apagar
 struct Calibracion {
@@ -57,15 +56,35 @@ struct Calibracion {
   bool verificado[CANTIDAD_EJES];
   int muneca0;
   int muneca90;
-  int dedosAgarre;
+};
+
+// Angulos del servo. La apertura se cuenta desde cerrado
+struct CalibracionDedos {
+  int version;
+  int cerrado;
+  int abierto;
+  int agarre;
 };
 
 const int VERSION_CALIBRACION = 1201;
 const int SIN_CALIBRAR = -1;
 Calibracion calibracion;
 
+const int DIRECCION_DEDOS = 100;
+const int VERSION_DEDOS = 1301;
+CalibracionDedos calDedos;
+
 void guardarCalibracion() {
   EEPROM.put(0, calibracion);
+}
+
+void guardarCalibracionDedos() {
+  EEPROM.put(DIRECCION_DEDOS, calDedos);
+}
+
+void borrarCalibracionDedos() {
+  calDedos = {VERSION_DEDOS, SIN_CALIBRAR, SIN_CALIBRAR, SIN_CALIBRAR};
+  guardarCalibracionDedos();
 }
 
 void calibracionDeFabrica() {
@@ -76,7 +95,6 @@ void calibracionDeFabrica() {
   }
   calibracion.muneca0 = 0;
   calibracion.muneca90 = 90;
-  calibracion.dedosAgarre = SIN_CALIBRAR;
   guardarCalibracion();
 }
 
@@ -84,6 +102,10 @@ void cargarCalibracion() {
   EEPROM.get(0, calibracion);
   if (calibracion.version != VERSION_CALIBRACION) {
     calibracionDeFabrica();
+  }
+  EEPROM.get(DIRECCION_DEDOS, calDedos);
+  if (calDedos.version != VERSION_DEDOS) {
+    borrarCalibracionDedos();
   }
 }
 
@@ -426,25 +448,84 @@ void guardarMuneca(String posicion) {
                  ", 90 = " + String(calibracion.muneca90));
 }
 
-void guardarAgarre() {
+int aperturaDe(int anguloServo) {
+  return abs(anguloServo - calDedos.cerrado);
+}
+
+void guardarCerrado() {
   if (!puedeCalibrarse(dedos, "dedos")) {
     return;
   }
-  if (dedos.angulo == DEDOS_ABIERTOS) {
-    Serial.println("Los dedos estan abiertos. Cierralos sobre una ficha primero.");
+  calDedos.cerrado = dedos.angulo;
+  calDedos.abierto = SIN_CALIBRAR;
+  calDedos.agarre = SIN_CALIBRAR;
+  guardarCalibracionDedos();
+  Serial.println("Cerrado guardado: apertura 0 = servo en " + String(calDedos.cerrado));
+  Serial.println("Ahora abre los dedos y escribe: guardar abierto");
+}
+
+void guardarAbierto() {
+  if (!puedeCalibrarse(dedos, "dedos")) {
     return;
   }
-  calibracion.dedosAgarre = dedos.angulo;
-  guardarCalibracion();
-  Serial.println("Agarre guardado: " + String(calibracion.dedosAgarre));
+  if (calDedos.cerrado == SIN_CALIBRAR) {
+    Serial.println("Primero cierra los dedos y escribe: guardar cerrado");
+    return;
+  }
+  if (dedos.angulo == calDedos.cerrado) {
+    Serial.println("Los dedos estan cerrados. Abrelos primero.");
+    return;
+  }
+  calDedos.abierto = dedos.angulo;
+  calDedos.agarre = SIN_CALIBRAR;
+  guardarCalibracionDedos();
+  Serial.println("Apertura maxima guardada: " + String(aperturaDe(calDedos.abierto)) + " grados");
+  Serial.println("Ahora cierra sobre una ficha y escribe: guardar agarre");
+}
+
+bool dedosCalibrados() {
+  if (calDedos.cerrado == SIN_CALIBRAR || calDedos.abierto == SIN_CALIBRAR) {
+    Serial.println("Falta calibrar los dedos: guardar cerrado, y luego guardar abierto");
+    return false;
+  }
+  return true;
+}
+
+void guardarAgarre() {
+  if (!puedeCalibrarse(dedos, "dedos") || !dedosCalibrados()) {
+    return;
+  }
+  int menor = min(calDedos.cerrado, calDedos.abierto);
+  int mayor = max(calDedos.cerrado, calDedos.abierto);
+  if (dedos.angulo <= menor || dedos.angulo >= mayor) {
+    Serial.println("El agarre debe quedar entre cerrado y abierto.");
+    return;
+  }
+  calDedos.agarre = dedos.angulo;
+  guardarCalibracionDedos();
+  Serial.println("Agarre guardado: apertura de " + String(aperturaDe(calDedos.agarre)) + " grados");
+}
+
+void moverDedos(int apertura) {
+  if (!dedosCalibrados()) {
+    return;
+  }
+  int maxima = aperturaDe(calDedos.abierto);
+  if (apertura < 0 || apertura > maxima) {
+    Serial.println("La apertura va de 0 (cerrado) a " + String(maxima) + " grados.");
+    return;
+  }
+  int sentido = (calDedos.abierto > calDedos.cerrado) ? 1 : -1;
+  moverServo(dedos, calDedos.cerrado + sentido * apertura);
+  Serial.println("Apertura: " + String(aperturaDe(dedos.angulo)) + " grados");
 }
 
 void agarrar() {
-  if (calibracion.dedosAgarre == SIN_CALIBRAR) {
-    Serial.println("Falta calibrar el agarre. Usa: servo dedos +5, y luego guardar agarre");
+  if (calDedos.agarre == SIN_CALIBRAR) {
+    Serial.println("Falta calibrar el agarre. Cierra sobre una ficha y escribe: guardar agarre");
     return;
   }
-  moverServo(dedos, calibracion.dedosAgarre);
+  moverDedos(aperturaDe(calDedos.agarre));
 }
 
 void mostrarAyuda() {
@@ -457,8 +538,11 @@ void mostrarAyuda() {
   Serial.println("on / off               activar o soltar los motores");
   Serial.println("fisico <muneca|dedos>  mandar el servo a su 0 fisico");
   Serial.println("servo <muneca|dedos> <angulo, +n o -n>");
-  Serial.println("guardar muneca 0 | guardar muneca 90 | guardar agarre");
-  Serial.println("muneca 0 | muneca 90 | abrir | agarrar");
+  Serial.println("guardar muneca 0 | guardar muneca 90");
+  Serial.println("guardar cerrado | guardar abierto | guardar agarre");
+  Serial.println("muneca 0 | muneca 90");
+  Serial.println("dedos <apertura>       0 = cerrado (ej: dedos 30)");
+  Serial.println("cerrar | abrir | agarrar");
   Serial.println("estado | borrar | ayuda");
   Serial.println("Ejes: cadera, hombro, codo. Cualquier tecla detiene un movimiento.");
 }
@@ -476,9 +560,14 @@ void mostrarEstado() {
     }
   }
   Serial.println("muneca: 0 = " + String(calibracion.muneca0) + ", 90 = " + String(calibracion.muneca90));
-  Serial.print("dedos: abiertos = 0, agarre = ");
-  Serial.println(calibracion.dedosAgarre == SIN_CALIBRAR ? String("sin calibrar")
-                                                         : String(calibracion.dedosAgarre));
+  if (calDedos.cerrado == SIN_CALIBRAR) {
+    Serial.println("dedos: sin calibrar");
+    return;
+  }
+  Serial.print("dedos: cerrado = 0 (servo en " + String(calDedos.cerrado) + "), abierto = ");
+  Serial.print(calDedos.abierto == SIN_CALIBRAR ? String("sin calibrar") : String(aperturaDe(calDedos.abierto)));
+  Serial.print(", agarre = ");
+  Serial.println(calDedos.agarre == SIN_CALIBRAR ? String("sin calibrar") : String(aperturaDe(calDedos.agarre)));
 }
 
 void comandoDeEje(String comando, String nombre, String valor) {
@@ -529,6 +618,7 @@ void ejecutar(String linea) {
     Serial.println("Motores sueltos. Hay que volver a hacer cero.");
   } else if (comando == "borrar") {
     calibracionDeFabrica();
+    borrarCalibracionDedos();
     for (Eje &eje : ejes) {
       eje.tieneCero = false;
     }
@@ -554,14 +644,22 @@ void ejecutar(String linea) {
     ajustarServo(dedos, partes[2]);
   } else if (comando == "guardar" && partes[1] == "muneca") {
     guardarMuneca(partes[2]);
+  } else if (comando == "guardar" && partes[1] == "cerrado") {
+    guardarCerrado();
+  } else if (comando == "guardar" && partes[1] == "abierto") {
+    guardarAbierto();
   } else if (comando == "guardar" && partes[1] == "agarre") {
     guardarAgarre();
   } else if (comando == "muneca" && partes[1] == "0") {
     moverServo(muneca, calibracion.muneca0);
   } else if (comando == "muneca" && partes[1] == "90") {
     moverServo(muneca, calibracion.muneca90);
+  } else if (comando == "dedos" && partes[1] != "" && isDigit(partes[1][0])) {
+    moverDedos(partes[1].toInt());
+  } else if (comando == "cerrar") {
+    moverDedos(0);
   } else if (comando == "abrir") {
-    moverServo(dedos, DEDOS_ABIERTOS);
+    moverDedos(aperturaDe(calDedos.abierto));
   } else if (comando == "agarrar") {
     agarrar();
   } else {
@@ -583,6 +681,9 @@ void setup() {
 
   cargarCalibracion();
   muneca.angulo = calibracion.muneca0;
+  if (calDedos.cerrado != SIN_CALIBRAR) {
+    dedos.angulo = calDedos.cerrado;
+  }
 
   Serial.println("Prueba de cero y calibracion. Los motores estan sueltos.");
   mostrarAyuda();

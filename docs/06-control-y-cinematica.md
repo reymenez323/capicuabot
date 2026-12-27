@@ -36,7 +36,7 @@ Antes del primer homing hay que verificar el switch y el sentido de giro de cada
 | Servo | Posiciones |
 |---|---|
 | Muñeca | 0° y 90° |
-| Dedos | 0 = totalmente abierto; el ángulo de agarre se calibra con una ficha |
+| Dedos | 0 = cerrado al máximo; se controla el ángulo de apertura. Se calibran cerrado, abierto y agarre (con una ficha) |
 
 Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico muneca` o `fisico dedos`).
 

@@ -1,22 +1,17 @@
 #pragma once
 
-// Punta de los dedos, en milimetros. El giro es el de la ficha, en grados
+// Donde esta la punta de los dedos (mm) y cuanto esta girada la ficha (grados)
 struct Punto {
-  float x;
-  float y;
-  float z;
-  float giro;
+  float x, y, z, giro;
 };
 
-// En grados
+// Angulo de cada articulacion, en grados
 struct Angulos {
-  float cadera;
-  float hombro;
-  float codo;
-  float muneca;
+  float cadera, hombro, codo, muneca;
 };
 
+// Directa: de los angulos al punto
 Punto cinematicaDirecta(Angulos angulos);
 
-// Devuelve false si el punto no se puede alcanzar
+// Inversa: del punto a los angulos. Devuelve false si el brazo no llega
 bool cinematicaInversa(Punto punto, Angulos &angulos);

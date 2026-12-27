@@ -1,153 +1,127 @@
-#include "motores.h"
-#include "configuracion.h"
+#include <Arduino.h>
 #include <EEPROM.h>
 #include <Servo.h>
+#include "configuracion.h"
+#include "motores.h"
 
-struct Eje {
+struct Motor {
   String nombre;
-  int pinDir;
-  int pinPaso;
-  int pinEnable;
-  int pinSwitch;
+  int pinDir, pinPaso, pinEnable, pinSwitch;
   int reduccion;
-  int recorrido;
   float anguloEnSwitch;
   int sentido;
-  long posicion;  // pasos desde el switch
+  int recorrido;
+  long posicion;  // en pasos, 0 es donde toca el switch
 };
 
-const int CANTIDAD_EJES = 3;
-Eje ejes[CANTIDAD_EJES] = {
-  {"cadera", 7, 8, 23, 2, 4, RECORRIDO_CADERA, ANGULO_CADERA, SENTIDO_CADERA, 0},
-  {"hombro", 9, 10, 24, 3, 20, RECORRIDO_HOMBRO, ANGULO_HOMBRO, SENTIDO_HOMBRO, 0},
-  {"codo", 11, 12, 25, 4, 5, RECORRIDO_CODO, ANGULO_CODO, SENTIDO_CODO, 0},
+Motor motores[3] = {
+  {"cadera", 7, 8, 23, 2, 4, CADERA_EN_SWITCH, SENTIDO_CADERA, RECORRIDO_CADERA, 0},
+  {"hombro", 9, 10, 24, 3, 20, HOMBRO_EN_SWITCH, SENTIDO_HOMBRO, RECORRIDO_HOMBRO, 0},
+  {"codo", 11, 12, 25, 4, 5, CODO_EN_SWITCH, SENTIDO_CODO, RECORRIDO_CODO, 0},
 };
-const int ORDEN_CERO[CANTIDAD_EJES] = {1, 2, 0};
+const int CADERA = 0;
+const int HOMBRO = 1;
+const int CODO = 2;
 
-const float PASOS_POR_VUELTA = 200.0 * 8;
-const int GRADOS_RETROCESO = 5;
-const int GRADOS_PARA_SOLTAR = 60;
-const float TOLERANCIA = 0.5;  // grados, por el redondeo de las ecuaciones
+const float PASOS_POR_VUELTA = 1600;  // 200 pasos con micropaso de 1/8
 
-const int PIN_DEDOS = 6;
+Servo servoMuneca;
+Servo servoDedos;
 const int PIN_MUNECA = 44;
-const int MS_POR_GRADO_SERVO = 15;
+const int PIN_DEDOS = 6;
+int anguloMuneca;
+int anguloDedos;
 
-// Las dos calibraciones se hacen con prueba_cero y aqui solo se leen
-struct Calibracion {
+bool ceroListo = false;
+
+// Lo que se guardo en la EEPROM con prueba_cero.
+// No cambien el orden de estos datos o se leeran mal.
+struct {
   int version;
-  bool invertido[CANTIDAD_EJES];
-  bool verificado[CANTIDAD_EJES];
+  bool invertido[3];
+  bool verificado[3];
   int muneca0;
   int muneca90;
-};
+} guardado;
 
-struct CalibracionDedos {
+struct {
   int version;
   int cerrado;
   int abierto;
   int agarre;
-};
-
-const int DIRECCION_DEDOS = 100;
-const int VERSION_CALIBRACION = 1201;
-const int VERSION_DEDOS = 1301;
-
-Calibracion calibracion;
-CalibracionDedos calDedos;
-
-Servo servoMuneca;
-Servo servoDedos;
-int posicionMuneca;
-int posicionDedos;
-
-bool ceroHecho = false;
-
-// ---------- Generales ----------
-
-bool seMandoParar() {
-  if (!Serial.available()) {
-    return false;
-  }
-  delay(20);
-  while (Serial.available()) {
-    Serial.read();
-  }
-  Serial.println("Parado.");
-  return true;
-}
-
-long gradosAPasos(const Eje &eje, float grados) {
-  return round(grados * PASOS_POR_VUELTA * eje.reduccion / 360);
-}
-
-float pasosAGrados(const Eje &eje, long pasos) {
-  return pasos * 360 / (PASOS_POR_VUELTA * eje.reduccion);
-}
-
-void ponerSentido(int i, bool haciaSwitch) {
-  digitalWrite(ejes[i].pinDir, (haciaSwitch != calibracion.invertido[i]) ? HIGH : LOW);
-}
-
-void darPaso(Eje &eje, bool haciaSwitch) {
-  digitalWrite(eje.pinPaso, HIGH);
-  delayMicroseconds(10);
-  digitalWrite(eje.pinPaso, LOW);
-  eje.posicion += haciaSwitch ? -1 : 1;
-}
-
-void esperarPaso(int velocidad) {
-  delayMicroseconds(1000000L / velocidad);
-}
+} guardadoDedos;
 
 void prepararMotores() {
-  for (Eje &eje : ejes) {
-    digitalWrite(eje.pinEnable, HIGH);
-    pinMode(eje.pinEnable, OUTPUT);
-    pinMode(eje.pinDir, OUTPUT);
-    pinMode(eje.pinPaso, OUTPUT);
-    pinMode(eje.pinSwitch, INPUT_PULLUP);
+  for (Motor &motor : motores) {
+    digitalWrite(motor.pinEnable, HIGH);
+    pinMode(motor.pinEnable, OUTPUT);
+    pinMode(motor.pinDir, OUTPUT);
+    pinMode(motor.pinPaso, OUTPUT);
+    pinMode(motor.pinSwitch, INPUT_PULLUP);
   }
-  EEPROM.get(0, calibracion);
-  EEPROM.get(DIRECCION_DEDOS, calDedos);
-  posicionMuneca = calibracion.muneca0;
-  posicionDedos = calDedos.cerrado;
+  EEPROM.get(0, guardado);
+  EEPROM.get(100, guardadoDedos);
+  anguloMuneca = guardado.muneca0;
+  anguloDedos = guardadoDedos.cerrado;
 }
 
+// El TB6600 se activa con LOW
 void activarMotores() {
-  for (Eje &eje : ejes) {
-    digitalWrite(eje.pinEnable, LOW);
+  for (Motor &motor : motores) {
+    digitalWrite(motor.pinEnable, LOW);
   }
   delay(5);
 }
 
-void desactivarMotores() {
-  for (Eje &eje : ejes) {
-    digitalWrite(eje.pinEnable, HIGH);
+void soltarMotores() {
+  for (Motor &motor : motores) {
+    digitalWrite(motor.pinEnable, HIGH);
   }
-  ceroHecho = false;
+  ceroListo = false;
 }
 
-bool tienenCero() {
-  return ceroHecho;
+bool tieneCero() {
+  return ceroListo;
 }
 
-bool motoresCalibrados() {
-  bool listos = calibracion.version == VERSION_CALIBRACION;
-  for (int i = 0; i < CANTIDAD_EJES; i++) {
-    listos = listos && calibracion.verificado[i];
+// Cualquier cosa que se escriba durante un movimiento lo detiene
+bool seMandoParar() {
+  if (!Serial.available()) {
+    return false;
   }
-  if (!listos) {
-    Serial.println("Falta calibrar. Sube prueba_cero y usa: probar");
-  }
-  return listos;
+  Serial.readString();
+  Serial.println("Parado.");
+  return true;
 }
 
-// ---------- Cero ----------
+long gradosAPasos(int i, float grados) {
+  return round(grados / 360 * PASOS_POR_VUELTA * motores[i].reduccion);
+}
 
-bool switchPresionado(const Eje &eje) {
+float pasosAGrados(int i, long pasos) {
+  return pasos * 360 / (PASOS_POR_VUELTA * motores[i].reduccion);
+}
+
+void darPaso(int i, bool haciaSwitch) {
+  Motor &motor = motores[i];
+  digitalWrite(motor.pinDir, haciaSwitch != guardado.invertido[i]);
+  delayMicroseconds(10);
+  digitalWrite(motor.pinPaso, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(motor.pinPaso, LOW);
+  motor.posicion += haciaSwitch ? -1 : 1;
+}
+
+void esperar(int pasosPorSegundo) {
+  delayMicroseconds(1000000 / pasosPorSegundo);
+}
+
+// ---------- Hacer cero ----------
+
+// Lee cinco veces porque los motores meten ruido
+bool switchPresionado(int i) {
   for (int lectura = 0; lectura < 5; lectura++) {
-    if (digitalRead(eje.pinSwitch) == HIGH) {
+    if (digitalRead(motores[i].pinSwitch) == HIGH) {
       return false;
     }
     delayMicroseconds(100);
@@ -155,198 +129,193 @@ bool switchPresionado(const Eje &eje) {
   return true;
 }
 
-bool buscarSwitch(int i, float gradosMaximos, int velocidad) {
-  Eje &eje = ejes[i];
-  ponerSentido(i, true);
-  for (long n = gradosAPasos(eje, gradosMaximos); n > 0; n--) {
-    if (switchPresionado(eje)) {
+bool acercarseAlSwitch(int i, int gradosMaximos, int velocidad) {
+  long pasosMaximos = gradosAPasos(i, gradosMaximos);
+
+  for (long paso = 0; paso < pasosMaximos; paso++) {
+    if (switchPresionado(i)) {
       return true;
     }
     if (seMandoParar()) {
       return false;
     }
-    darPaso(eje, true);
-    esperarPaso(velocidad);
+    darPaso(i, true);
+    esperar(velocidad);
   }
-  Serial.println("ERROR: " + eje.nombre + " no toco su switch.");
+  Serial.println("No encontro el switch de " + motores[i].nombre);
   return false;
 }
 
-bool alejarse(int i, float grados) {
-  Eje &eje = ejes[i];
-  ponerSentido(i, false);
-  for (long n = gradosAPasos(eje, grados); n > 0; n--) {
+// Se aleja hasta que el switch se suelte, y luego 5 grados mas
+bool alejarseDelSwitch(int i) {
+  long pasosMaximos = gradosAPasos(i, 60);
+  long pasosExtra = gradosAPasos(i, 5);
+
+  while (pasosExtra > 0) {
+    if (switchPresionado(i)) {
+      pasosMaximos--;
+    } else {
+      pasosExtra--;
+    }
+    if (pasosMaximos == 0) {
+      Serial.println("El switch de " + motores[i].nombre + " no se suelta");
+      return false;
+    }
     if (seMandoParar()) {
       return false;
     }
-    darPaso(eje, false);
-    esperarPaso(VELOCIDAD_MAXIMA);
+    darPaso(i, false);
+    esperar(VELOCIDAD_NORMAL);
   }
   return true;
 }
 
-bool soltarSwitch(int i) {
-  for (int grados = 0; switchPresionado(ejes[i]); grados++) {
-    if (grados == GRADOS_PARA_SOLTAR) {
-      Serial.println("ERROR: el switch de " + ejes[i].nombre + " sigue presionado.");
-      return false;
-    }
-    if (!alejarse(i, 1)) {
-      return false;
-    }
-  }
-  return alejarse(i, GRADOS_RETROCESO);
-}
+// Toca el switch rapido, se aleja y lo vuelve a tocar lento
+bool hacerCeroDe(int i) {
+  Serial.println("Cero de " + motores[i].nombre);
 
-bool hacerCeroEje(int i) {
-  Eje &eje = ejes[i];
-  Serial.println("Cero de " + eje.nombre);
+  if (switchPresionado(i) && !alejarseDelSwitch(i)) return false;
+  if (!acercarseAlSwitch(i, motores[i].recorrido, VELOCIDAD_NORMAL)) return false;
+  if (!alejarseDelSwitch(i)) return false;
+  if (!acercarseAlSwitch(i, 70, VELOCIDAD_LENTA)) return false;
 
-  if (switchPresionado(eje) && !soltarSwitch(i)) {
-    return false;
-  }
-  if (!buscarSwitch(i, eje.recorrido, VELOCIDAD_MAXIMA) || !soltarSwitch(i)) {
-    return false;
-  }
-  if (!buscarSwitch(i, GRADOS_PARA_SOLTAR + 2 * GRADOS_RETROCESO, VELOCIDAD_CERO_LENTA)) {
-    return false;
-  }
-  eje.posicion = 0;
+  motores[i].posicion = 0;
   return true;
 }
 
-bool hacerCero() {
-  ceroHecho = false;
-  if (!motoresCalibrados()) {
-    return false;
+bool sentidosVerificados() {
+  return guardado.version == 1201 && guardado.verificado[CADERA] &&
+         guardado.verificado[HOMBRO] && guardado.verificado[CODO];
+}
+
+void hacerCero() {
+  ceroListo = false;
+  if (!sentidosVerificados()) {
+    Serial.println("Primero suban prueba_cero y usen el comando probar.");
+    return;
   }
+
   activarMotores();
-  for (int i : ORDEN_CERO) {
-    if (!hacerCeroEje(i)) {
-      Serial.println("Cero cancelado. Los motores siguen activados.");
-      return false;
-    }
-  }
-  ceroHecho = true;
-  Serial.println("Los tres ejes tienen cero.");
-  return true;
+  ceroListo = hacerCeroDe(HOMBRO) && hacerCeroDe(CODO) && hacerCeroDe(CADERA);
+  Serial.println(ceroListo ? "Cero listo." : "No se completo el cero.");
 }
 
 // ---------- Servos ----------
 
-bool moverServo(Servo &servo, int pin, int &posicion, int destino) {
-  servo.write(posicion);
+// Va grado por grado para que no se mueva de golpe
+bool moverServo(Servo &servo, int pin, int &angulo, int destino) {
+  servo.write(angulo);
   if (!servo.attached()) {
     servo.attach(pin);
   }
-  while (posicion != destino) {
+  while (angulo != destino) {
     if (seMandoParar()) {
       return false;
     }
-    posicion += (destino > posicion) ? 1 : -1;
-    servo.write(posicion);
-    delay(MS_POR_GRADO_SERVO);
+    angulo += (destino > angulo) ? 1 : -1;
+    servo.write(angulo);
+    delay(15);
   }
   return true;
 }
 
 void moverDedos(int destino) {
-  if (calDedos.version != VERSION_DEDOS || destino < 0 || destino > 180) {
-    Serial.println("Falta calibrar los dedos con prueba_cero.");
+  if (guardadoDedos.version != 1301 || destino < 0) {
+    Serial.println("Primero calibren los dedos con prueba_cero.");
     return;
   }
-  moverServo(servoDedos, PIN_DEDOS, posicionDedos, destino);
+  moverServo(servoDedos, PIN_DEDOS, anguloDedos, destino);
 }
 
-void abrirDedos() { moverDedos(calDedos.abierto); }
-void cerrarDedos() { moverDedos(calDedos.cerrado); }
-void agarrarFicha() { moverDedos(calDedos.agarre); }
+void abrirDedos() { moverDedos(guardadoDedos.abierto); }
+void cerrarDedos() { moverDedos(guardadoDedos.cerrado); }
+void agarrarFicha() { moverDedos(guardadoDedos.agarre); }
+
+bool moverMuneca(float grados) {
+  float gradosDeServo = guardado.muneca90 - guardado.muneca0;
+  int destino = round(guardado.muneca0 + grados / 90 * gradosDeServo);
+  return moverServo(servoMuneca, PIN_MUNECA, anguloMuneca, destino);
+}
 
 // ---------- Mover el brazo ----------
 
-// Pasa un angulo de las ecuaciones a grados desde el switch, entre 0 y 360
-float desdeSwitch(float angulo, float anguloEnSwitch, int sentido) {
+// Las ecuaciones pueden dar -170 o 190 para la misma posicion.
+// Esto lo deja como grados desde el switch, de 0 a 360.
+float gradosDesdeSwitch(float angulo, float anguloEnSwitch, int sentido) {
   float grados = fmod((angulo - anguloEnSwitch) * sentido, 360);
   if (grados < 0) {
     grados += 360;
   }
-  return (grados > 360 - TOLERANCIA) ? 0 : grados;
+  if (grados > 359.5) {
+    grados = 0;  // era 0 con error de redondeo
+  }
+  return grados;
 }
 
-float desdeSwitch(const Eje &eje, float angulo) {
-  return desdeSwitch(angulo, eje.anguloEnSwitch, eje.sentido);
-}
-
-float munecaDesdeCero(float angulo) {
-  return desdeSwitch(angulo, ANGULO_MUNECA, SENTIDO_MUNECA);
-}
-
-float anguloActual(const Eje &eje) {
-  return eje.anguloEnSwitch + eje.sentido * pasosAGrados(eje, eje.posicion);
-}
-
-Angulos angulosActuales() {
-  float muneca = 90.0 * (posicionMuneca - calibracion.muneca0) / (calibracion.muneca90 - calibracion.muneca0);
-  return {anguloActual(ejes[0]), anguloActual(ejes[1]), anguloActual(ejes[2]),
-          ANGULO_MUNECA + SENTIDO_MUNECA * muneca};
-}
-
-bool revisarRecorrido(String nombre, float grados, int recorrido) {
-  if (grados <= recorrido + TOLERANCIA) {
+bool puedeGirar(String nombre, float grados, int recorrido) {
+  if (grados <= recorrido + 0.5) {
     return true;
   }
-  Serial.println("Fuera del recorrido de " + nombre + ".");
+  Serial.println("No puede: " + nombre + " se sale de su recorrido.");
   return false;
 }
 
-bool dentroDelRecorrido(Angulos a) {
-  return revisarRecorrido("cadera", desdeSwitch(ejes[0], a.cadera), RECORRIDO_CADERA) &&
-         revisarRecorrido("hombro", desdeSwitch(ejes[1], a.hombro), RECORRIDO_HOMBRO) &&
-         revisarRecorrido("codo", desdeSwitch(ejes[2], a.codo), RECORRIDO_CODO) &&
-         revisarRecorrido("muneca", munecaDesdeCero(a.muneca), RECORRIDO_MUNECA);
-}
+// Mueve los tres motores a la vez. El que da mas pasos marca el ritmo
+bool moverMotores(float grados[3]) {
+  long pasos[3];
+  bool haciaSwitch[3];
+  long masLargo = 0;
 
-// Los tres motores arrancan y terminan juntos
-bool moverEjes(Angulos a) {
-  float angulos[CANTIDAD_EJES] = {a.cadera, a.hombro, a.codo};
-  long pasos[CANTIDAD_EJES];
-  long acumulado[CANTIDAD_EJES] = {0, 0, 0};
-  bool haciaSwitch[CANTIDAD_EJES];
-  long total = 0;
-
-  for (int i = 0; i < CANTIDAD_EJES; i++) {
-    long destino = gradosAPasos(ejes[i], desdeSwitch(ejes[i], angulos[i]));
-    haciaSwitch[i] = destino < ejes[i].posicion;
-    pasos[i] = labs(destino - ejes[i].posicion);
-    total = max(total, pasos[i]);
-    ponerSentido(i, haciaSwitch[i]);
+  for (int i = 0; i < 3; i++) {
+    long faltan = gradosAPasos(i, grados[i]) - motores[i].posicion;
+    haciaSwitch[i] = faltan < 0;
+    pasos[i] = abs(faltan);
+    masLargo = max(masLargo, pasos[i]);
   }
-  delay(1);
 
-  for (long n = 0; n < total; n++) {
+  long cuenta[3] = {0, 0, 0};
+  for (long paso = 0; paso < masLargo; paso++) {
     if (seMandoParar()) {
       return false;
     }
-    for (int i = 0; i < CANTIDAD_EJES; i++) {
-      acumulado[i] += pasos[i];
-      if (acumulado[i] >= total) {
-        acumulado[i] -= total;
-        darPaso(ejes[i], haciaSwitch[i]);
+    for (int i = 0; i < 3; i++) {
+      cuenta[i] += pasos[i];
+      if (cuenta[i] >= masLargo) {
+        cuenta[i] -= masLargo;
+        darPaso(i, haciaSwitch[i]);
       }
     }
-    // Acelera al empezar y frena al terminar, para que el gripper no se balancee
-    long distanciaAlExtremo = min(n, total - n);
-    esperarPaso(min(VELOCIDAD_INICIAL + distanciaAlExtremo, (long)VELOCIDAD_MAXIMA));
+
+    // Arranca y frena suave para que el gripper no se balancee
+    long pasosAlExtremo = min(paso, masLargo - paso);
+    esperar(min(VELOCIDAD_LENTA + pasosAlExtremo, VELOCIDAD_NORMAL));
   }
   return true;
 }
 
-bool moverMuneca(float angulo) {
-  float grados = munecaDesdeCero(angulo);
-  int destino = round(calibracion.muneca0 + grados * (calibracion.muneca90 - calibracion.muneca0) / 90);
-  return moverServo(servoMuneca, PIN_MUNECA, posicionMuneca, destino);
+bool moverBrazo(Angulos destino) {
+  float muneca = gradosDesdeSwitch(destino.muneca, MUNECA_EN_CERO, SENTIDO_MUNECA);
+  float grados[3] = {
+    gradosDesdeSwitch(destino.cadera, CADERA_EN_SWITCH, SENTIDO_CADERA),
+    gradosDesdeSwitch(destino.hombro, HOMBRO_EN_SWITCH, SENTIDO_HOMBRO),
+    gradosDesdeSwitch(destino.codo, CODO_EN_SWITCH, SENTIDO_CODO),
+  };
+
+  for (int i = 0; i < 3; i++) {
+    if (!puedeGirar(motores[i].nombre, grados[i], motores[i].recorrido)) return false;
+  }
+  if (!puedeGirar("muneca", muneca, RECORRIDO_MUNECA)) return false;
+
+  return moverMuneca(muneca) && moverMotores(grados);
 }
 
-bool moverA(Angulos destino) {
-  return dentroDelRecorrido(destino) && moverMuneca(destino.muneca) && moverEjes(destino);
+float anguloDe(int i) {
+  return motores[i].anguloEnSwitch + motores[i].sentido * pasosAGrados(i, motores[i].posicion);
+}
+
+Angulos dondeEstaElBrazo() {
+  float gradosDeServo = guardado.muneca90 - guardado.muneca0;
+  float muneca = (anguloMuneca - guardado.muneca0) / gradosDeServo * 90;
+
+  return {anguloDe(CADERA), anguloDe(HOMBRO), anguloDe(CODO), MUNECA_EN_CERO + SENTIDO_MUNECA * muneca};
 }

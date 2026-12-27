@@ -3,14 +3,13 @@
 
 void prepararMotores();
 void activarMotores();
-void desactivarMotores();
+void soltarMotores();
 
-bool hacerCero();
-bool tienenCero();
+void hacerCero();
+bool tieneCero();
 
-Angulos angulosActuales();
-bool dentroDelRecorrido(Angulos angulos);
-bool moverA(Angulos destino);
+bool moverBrazo(Angulos destino);
+Angulos dondeEstaElBrazo();
 
 void abrirDedos();
 void cerrarDedos();

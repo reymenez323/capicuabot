@@ -3,160 +3,135 @@
 #include "configuracion.h"
 #include "motores.h"
 
-const float ERROR_PERMITIDO = 1;  // milimetros y grados
+String linea;  // lo que se escribio en el monitor
 
-void mostrar(Punto p) {
-  Serial.println("x = " + String(p.x, 1) + ", y = " + String(p.y, 1) +
-                 ", z = " + String(p.z, 1) + ", giro = " + String(p.giro, 1));
+void mostrarPunto(Punto p) {
+  Serial.println("x " + String(p.x) + "  y " + String(p.y) + "  z " + String(p.z) + "  giro " + String(p.giro));
 }
 
-void mostrar(Angulos a) {
-  Serial.println("cadera = " + String(a.cadera, 1) + ", hombro = " + String(a.hombro, 1) +
-                 ", codo = " + String(a.codo, 1) + ", muneca = " + String(a.muneca, 1));
-}
-
-bool ecuacionesListas() {
-  if (!ECUACIONES_LISTAS) {
-    Serial.println("Faltan las ecuaciones en cinematica.cpp (ECUACIONES_LISTAS en configuracion.h).");
-  }
-  return ECUACIONES_LISTAS;
-}
-
-bool listoParaMover() {
-  if (!MEDIDAS_LISTAS) {
-    Serial.println("Faltan las medidas en configuracion.h (MEDIDAS_LISTAS).");
-    return false;
-  }
-  if (!tienenCero()) {
-    Serial.println("Primero haz cero.");
-    return false;
-  }
-  return true;
-}
-
-float diferenciaDeGiro(float a, float b) {
-  float diferencia = fmod(fabs(a - b), 360);
-  return min(diferencia, 360 - diferencia);
-}
-
-// Resuelve la inversa y la comprueba con la directa
-bool resolver(Punto destino, Angulos &angulos) {
-  angulos = {0, 0, 0, 0};
-  if (!cinematicaInversa(destino, angulos)) {
-    Serial.println("Punto fuera de alcance.");
-    return false;
-  }
-  mostrar(angulos);
-
-  Punto comprobacion = cinematicaDirecta(angulos);
-  bool coincide = fabs(comprobacion.x - destino.x) <= ERROR_PERMITIDO &&
-                  fabs(comprobacion.y - destino.y) <= ERROR_PERMITIDO &&
-                  fabs(comprobacion.z - destino.z) <= ERROR_PERMITIDO &&
-                  diferenciaDeGiro(comprobacion.giro, destino.giro) <= ERROR_PERMITIDO;
-  if (!coincide) {
-    Serial.println("Punto fuera de alcance o ecuaciones con error. La directa da:");
-    mostrar(comprobacion);
-  }
-  return coincide;
-}
-
-void calcular(Punto destino) {
-  Angulos angulos;
-  if (ecuacionesListas() && resolver(destino, angulos)) {
-    Serial.println("La directa y la inversa coinciden.");
-  }
-}
-
-void irA(Punto destino) {
-  Angulos angulos;
-  if (!ecuacionesListas() || !listoParaMover()) {
-    return;
-  }
-  if (destino.z < Z_MINIMA) {
-    Serial.println("Ese punto esta por debajo de la mesa.");
-    return;
-  }
-  if (resolver(destino, angulos) && moverA(angulos)) {
-    Serial.println("Llego.");
-  }
-}
-
-void irAAngulos(Angulos angulos) {
-  if (listoParaMover() && moverA(angulos)) {
-    Serial.println("Llego.");
-  }
-}
-
-void mostrarPosicion() {
-  if (!listoParaMover()) {
-    return;
-  }
-  mostrar(angulosActuales());
-  if (ecuacionesListas()) {
-    mostrar(cinematicaDirecta(angulosActuales()));
-  }
+void mostrarAngulos(Angulos a) {
+  Serial.println("cadera " + String(a.cadera) + "  hombro " + String(a.hombro) +
+                 "  codo " + String(a.codo) + "  muneca " + String(a.muneca));
 }
 
 void mostrarAyuda() {
   Serial.println();
-  Serial.println("cero                                    hacer cero de los tres ejes");
-  Serial.println("ir <x> <y> <z> <giro>                   mover la punta de los dedos (mm y grados)");
-  Serial.println("angulos <cadera> <hombro> <codo> <muneca>   mover por angulos");
-  Serial.println("inversa <x> <y> <z> <giro>              calcular sin mover");
-  Serial.println("directa <cadera> <hombro> <codo> <muneca>   calcular sin mover");
-  Serial.println("donde                                   posicion actual");
-  Serial.println("abrir | cerrar | agarrar | on | off | ayuda");
-  Serial.println("Cualquier tecla detiene un movimiento.");
+  Serial.println("cero                         buscar los switches");
+  Serial.println("ir x y z giro                llevar los dedos a un punto");
+  Serial.println("angulos c h k m              mover cadera, hombro, codo y muneca");
+  Serial.println("donde                        ver donde esta el brazo");
+  Serial.println("abrir, cerrar, agarrar       mover los dedos");
+  Serial.println("on, off                      activar o soltar los motores");
+  Serial.println("directa c h k m              probar la ecuacion sin mover");
+  Serial.println("inversa x y z giro           probar la ecuacion sin mover");
+  Serial.println("Para detener un movimiento, escriban cualquier cosa.");
 }
 
-bool esNumero(String texto) {
-  bool tieneDigito = false;
-  for (unsigned int i = 0; i < texto.length(); i++) {
-    if (isDigit(texto[i])) {
-      tieneDigito = true;
-    } else if (texto[i] != '.' && !(texto[i] == '-' && i == 0)) {
-      return false;
-    }
+bool hayEcuaciones() {
+  if (!ECUACIONES_LISTAS) {
+    Serial.println("Faltan las ecuaciones en cinematica.cpp");
   }
-  return tieneDigito;
+  return ECUACIONES_LISTAS;
 }
 
-// Lee los cuatro numeros que siguen al comando
-bool leerNumeros(String texto, float numeros[4]) {
-  for (int i = 0; i < 4; i++) {
-    texto.trim();
-    int espacio = texto.indexOf(' ');
-    String numero = (espacio < 0) ? texto : texto.substring(0, espacio);
-    texto = (espacio < 0) ? "" : texto.substring(espacio);
-    if (!esNumero(numero)) {
-      Serial.println("Se necesitan cuatro numeros. Escribe: ayuda");
-      return false;
-    }
-    numeros[i] = numero.toFloat();
+bool sePuedeMover() {
+  if (!MEDIDAS_LISTAS) {
+    Serial.println("Faltan las medidas en configuracion.h");
+    return false;
+  }
+  if (!tieneCero()) {
+    Serial.println("Primero hagan cero.");
+    return false;
   }
   return true;
 }
 
-void ejecutar(String linea) {
-  int espacio = linea.indexOf(' ');
-  String comando = (espacio < 0) ? linea : linea.substring(0, espacio);
-  String resto = (espacio < 0) ? "" : linea.substring(espacio);
+// Calcula los angulos y los mete en la directa para ver si da el mismo punto
+bool calcularAngulos(Punto destino, Angulos &angulos) {
+  if (!cinematicaInversa(destino, angulos)) {
+    Serial.println("El brazo no llega a ese punto.");
+    return false;
+  }
+  mostrarAngulos(angulos);
+
+  Punto p = cinematicaDirecta(angulos);
+  float error = fabs(p.x - destino.x) + fabs(p.y - destino.y) + fabs(p.z - destino.z);
+  bool mismoGiro = cos(radians(p.giro - destino.giro)) > 0.999;
+
+  if (error < 1 && mismoGiro) {
+    return true;
+  }
+  Serial.println("La inversa y la directa no coinciden. La directa da:");
+  mostrarPunto(p);
+  return false;
+}
+
+void irAlPunto(Punto destino) {
+  if (destino.z < 0) {
+    Serial.println("Ese punto esta debajo de la mesa.");
+    return;
+  }
+  Angulos angulos = {0, 0, 0, 0};
+  if (calcularAngulos(destino, angulos) && moverBrazo(angulos)) {
+    Serial.println("Llego.");
+  }
+}
+
+void probarInversa(Punto destino) {
+  Angulos angulos = {0, 0, 0, 0};
+  if (calcularAngulos(destino, angulos)) {
+    Serial.println("La inversa y la directa coinciden.");
+  }
+}
+
+void mostrarDondeEsta() {
+  Angulos angulos = dondeEstaElBrazo();
+  mostrarAngulos(angulos);
+  if (hayEcuaciones()) {
+    mostrarPunto(cinematicaDirecta(angulos));
+  }
+}
+
+// Saca la primera palabra de la linea
+String siguientePalabra() {
+  linea.trim();
+  int fin = linea.indexOf(' ');
+  if (fin < 0) {
+    fin = linea.length();
+  }
+  String palabra = linea.substring(0, fin);
+  linea.remove(0, fin);
+  return palabra;
+}
+
+bool leerNumeros(float numeros[4]) {
+  for (int i = 0; i < 4; i++) {
+    String palabra = siguientePalabra();
+    if (!isDigit(palabra[palabra.length() - 1])) {
+      Serial.println("Faltan numeros. Ejemplo: ir 150 0 50 0");
+      return false;
+    }
+    numeros[i] = palabra.toFloat();
+  }
+  return true;
+}
+
+void ejecutarComando() {
+  String comando = siguientePalabra();
   float n[4];
 
-  if (comando == "") {
-    return;
-  } else if (comando == "cero") {
+  if (comando == "cero") {
     hacerCero();
   } else if (comando == "ir") {
-    if (leerNumeros(resto, n)) irA({n[0], n[1], n[2], n[3]});
+    if (leerNumeros(n) && hayEcuaciones() && sePuedeMover()) irAlPunto({n[0], n[1], n[2], n[3]});
   } else if (comando == "angulos") {
-    if (leerNumeros(resto, n)) irAAngulos({n[0], n[1], n[2], n[3]});
-  } else if (comando == "inversa") {
-    if (leerNumeros(resto, n)) calcular({n[0], n[1], n[2], n[3]});
+    if (leerNumeros(n) && sePuedeMover()) moverBrazo({n[0], n[1], n[2], n[3]});
   } else if (comando == "directa") {
-    if (leerNumeros(resto, n) && ecuacionesListas()) mostrar(cinematicaDirecta({n[0], n[1], n[2], n[3]}));
+    if (leerNumeros(n) && hayEcuaciones()) mostrarPunto(cinematicaDirecta({n[0], n[1], n[2], n[3]}));
+  } else if (comando == "inversa") {
+    if (leerNumeros(n) && hayEcuaciones()) probarInversa({n[0], n[1], n[2], n[3]});
   } else if (comando == "donde") {
-    mostrarPosicion();
+    if (sePuedeMover()) mostrarDondeEsta();
   } else if (comando == "abrir") {
     abrirDedos();
   } else if (comando == "cerrar") {
@@ -166,12 +141,9 @@ void ejecutar(String linea) {
   } else if (comando == "on") {
     activarMotores();
   } else if (comando == "off") {
-    desactivarMotores();
-    Serial.println("Motores sueltos. Hay que volver a hacer cero.");
-  } else if (comando == "ayuda") {
-    mostrarAyuda();
+    soltarMotores();
   } else {
-    Serial.println("Comando desconocido. Escribe: ayuda");
+    mostrarAyuda();
   }
 }
 
@@ -179,15 +151,14 @@ void setup() {
   Serial.begin(115200);
   Serial.setTimeout(200);
   prepararMotores();
-  Serial.println("Cinematica. Los motores estan sueltos.");
   mostrarAyuda();
 }
 
 void loop() {
   if (Serial.available()) {
-    String linea = Serial.readStringUntil('\n');
-    linea.trim();
+    linea = Serial.readStringUntil('\n');
     linea.toLowerCase();
-    ejecutar(linea);
+    linea.replace(',', '.');
+    ejecutarComando();
   }
 }

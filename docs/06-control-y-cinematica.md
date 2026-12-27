@@ -24,10 +24,10 @@ No hay encoders, así que la posición de cada articulación se conoce **contand
 
 ## Homing y calibración
 
-El proyecto [`firmware/prueba_cero`](../firmware/prueba_cero/src/main.cpp) sirve para comprobarlo. Orden: hombro, codo y cadera. En cada eje:
+El proyecto [`firmware/prueba_cero`](../firmware/prueba_cero/src/main.cpp) sirve para comprobarlo. Orden: hombro, codo y cadera. En cada eje, si arranca presionando el final de carrera, primero se aleja hasta soltarlo. Luego:
 
 1. Se acerca al final de carrera a velocidad normal (400 pasos/s).
-2. Retrocede hasta soltar el final de carrera (máximo 15°) y luego 5° más.
+2. Retrocede hasta soltar el final de carrera (máximo 60°) y luego 5° más.
 3. Vuelve a acercarse a 100 pasos/s. Ese segundo toque es el cero.
 4. Queda energizado mientras los demás ejes hacen cero.
 

@@ -29,7 +29,7 @@ const int ORDEN_CERO[CANTIDAD_EJES] = {1, 2, 0};
 
 const int MICROPASOS = 8;
 const int GRADOS_RETROCESO = 5;
-const int GRADOS_PARA_SOLTAR = 15;
+const int GRADOS_PARA_SOLTAR = 60;
 const int GRADOS_PRUEBA = 5;
 
 const int ACTIVAR = LOW;
@@ -205,8 +205,11 @@ bool hacerCero(int i) {
   Serial.println("Cero de " + eje.nombre);
   activarMotores();
 
-  if (switchPresionado(i) && !alejarseDelSwitch(i, eje.velocidadLenta)) {
-    return false;
+  if (switchPresionado(i)) {
+    Serial.println("  Empieza presionado, alejandose del switch");
+    if (!alejarseDelSwitch(i, eje.velocidadRapida)) {
+      return false;
+    }
   }
 
   Serial.println("  1. Busqueda rapida");
@@ -219,8 +222,10 @@ bool hacerCero(int i) {
     return false;
   }
 
+  float retroceso = pasosAGrados(i, eje.posicion - primerToque);
+
   Serial.println("  2. Busqueda lenta");
-  if (!buscarSwitch(i, GRADOS_PARA_SOLTAR + GRADOS_RETROCESO * 2, eje.velocidadLenta)) {
+  if (!buscarSwitch(i, retroceso + GRADOS_RETROCESO, eje.velocidadLenta)) {
     return false;
   }
 

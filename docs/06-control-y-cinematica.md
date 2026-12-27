@@ -38,7 +38,7 @@ Antes del primer homing hay que verificar el switch y el sentido de giro de cada
 | Muñeca | 0° y 90° |
 | Dedos | 0 = cerrado al máximo; se controla el ángulo de apertura. Se calibran cerrado, abierto y agarre (con una ficha) |
 
-Valores medidos de los dedos (27 dic 2026), en ángulo del servo: cerrado = 0, abierto = 25, agarre = 8. También están como respaldo en el código. Si se cambia el servo o se desmonta su brazo, hay que medirlos otra vez.
+Valores medidos (27 dic 2026), en ángulo del servo. Muñeca: 0° = 10, 90° = 105. Dedos: cerrado = 0, abierto = 25, agarre = 8. También están como respaldo en el código. Si se cambia un servo o se desmonta su brazo, hay que medirlos otra vez.
 
 Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico muneca` o `fisico dedos`).
 

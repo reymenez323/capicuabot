@@ -74,6 +74,8 @@ const int DIRECCION_DEDOS = 100;
 const int VERSION_DEDOS = 1301;
 
 // Respaldo: se usa si la EEPROM esta vacia o se borra
+const int RESPALDO_MUNECA_0 = 10;
+const int RESPALDO_MUNECA_90 = 105;
 const int RESPALDO_CERRADO = 0;
 const int RESPALDO_ABIERTO = 25;
 const int RESPALDO_AGARRE = 8;
@@ -98,8 +100,8 @@ void calibracionDeFabrica() {
     calibracion.invertido[i] = false;
     calibracion.verificado[i] = false;
   }
-  calibracion.muneca0 = 0;
-  calibracion.muneca90 = 90;
+  calibracion.muneca0 = RESPALDO_MUNECA_0;
+  calibracion.muneca90 = RESPALDO_MUNECA_90;
   guardarCalibracion();
 }
 
@@ -627,7 +629,7 @@ void ejecutar(String linea) {
     for (Eje &eje : ejes) {
       eje.tieneCero = false;
     }
-    Serial.println("Calibracion borrada. Los dedos vuelven a los valores de respaldo.");
+    Serial.println("Calibracion borrada. Los servos vuelven a los valores de respaldo.");
   } else if (comando == "cero" && partes[1] == "") {
     hacerCeroTodos();
   } else if (comando == "probar" && partes[1] == "") {

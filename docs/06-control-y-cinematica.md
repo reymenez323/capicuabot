@@ -27,7 +27,7 @@ No hay encoders, así que la posición de cada articulación se conoce **contand
 El proyecto [`firmware/prueba_cero`](../firmware/prueba_cero/src/main.cpp) sirve para comprobarlo. Orden: hombro, codo y cadera. En cada eje:
 
 1. Se acerca al final de carrera a velocidad normal (400 pasos/s).
-2. Retrocede 5°.
+2. Retrocede hasta soltar el final de carrera (máximo 15°) y luego 5° más.
 3. Vuelve a acercarse a 100 pasos/s. Ese segundo toque es el cero.
 4. Queda energizado mientras los demás ejes hacen cero.
 

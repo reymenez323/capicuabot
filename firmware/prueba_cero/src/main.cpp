@@ -29,6 +29,7 @@ const int ORDEN_CERO[CANTIDAD_EJES] = {1, 2, 0};
 
 const int MICROPASOS = 8;
 const int GRADOS_RETROCESO = 5;
+const int GRADOS_PARA_SOLTAR = 15;
 const int GRADOS_PRUEBA = 5;
 
 const int ACTIVAR = LOW;
@@ -173,14 +174,19 @@ Resultado girar(int i, bool haciaSwitch, long pasos, int velocidad) {
 }
 
 bool alejarseDelSwitch(int i, int velocidad) {
-  if (girar(i, false, gradosAPasos(i, GRADOS_RETROCESO), velocidad) == PARADO) {
-    return false;
+  int grados = 0;
+  while (switchPresionado(i)) {
+    if (grados == GRADOS_PARA_SOLTAR) {
+      Serial.println("  ERROR: se movio " + String(grados) + " grados y el switch sigue presionado.");
+      Serial.println("  Revisa el switch (comando: switches) y el sentido (comando: probar " + ejes[i].nombre + ")");
+      return false;
+    }
+    if (girar(i, false, gradosAPasos(i, 1), velocidad) == PARADO) {
+      return false;
+    }
+    grados++;
   }
-  if (switchPresionado(i)) {
-    Serial.println("  ERROR: el switch sigue presionado despues de alejarse.");
-    return false;
-  }
-  return true;
+  return girar(i, false, gradosAPasos(i, GRADOS_RETROCESO), velocidad) == TERMINO;
 }
 
 bool buscarSwitch(int i, float gradosMaximos, int velocidad) {
@@ -214,7 +220,7 @@ bool hacerCero(int i) {
   }
 
   Serial.println("  2. Busqueda lenta");
-  if (!buscarSwitch(i, GRADOS_RETROCESO * 2, eje.velocidadLenta)) {
+  if (!buscarSwitch(i, GRADOS_PARA_SOLTAR + GRADOS_RETROCESO * 2, eje.velocidadLenta)) {
     return false;
   }
 

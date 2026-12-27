@@ -1,155 +1,281 @@
 #include <Arduino.h>
-#include "cinematica.h"
-#include "configuracion.h"
-#include "motores.h"
+#include <Servo.h>
 
-String linea;  // lo que se escribio en el monitor
+// El Arduino solo controla el brazo: la computadora le envia por serial
+// el punto (x y z giro) y espera a que responda LISTO o ERROR.
+// En milimetros y grados, por ejemplo: 150 0 50 0
 
-void mostrarPunto(Punto p) {
-  Serial.println("x " + String(p.x) + "  y " + String(p.y) + "  z " + String(p.z) + "  giro " + String(p.giro));
+// ----- Medidas del brazo en mm -----
+const float L1 = 97.37;       // altura del hombro
+const float L2 = 150;         // hombro a codo
+const float L3 = 90;          // codo a muneca
+const float GRIPPER = 140.44; // muneca a punta de los dedos
+
+// ----- Motores, en orden: cadera, hombro, codo -----
+const int DIR[3] = {7, 9, 11};
+const int PASO[3] = {8, 10, 12};
+const int ENABLE[3] = {23, 24, 25};
+const int SWITCH[3] = {2, 3, 4};
+const float PASOS_POR_GRADO[3] = {17.778, 88.889, 22.222}; // 1600 * reduccion / 360
+
+// Falta medir estos valores. Al terminar, cambiar MEDIDAS_LISTAS a true
+const bool MEDIDAS_LISTAS = false;
+const int HACIA_SWITCH[3] = {HIGH, HIGH, HIGH};  // LOW si prueba_cero dice "invertido"
+const float ANGULO_EN_SWITCH[3] = {0, 0, 0};     // angulo del eje cuando toca el switch
+const int SENTIDO[3] = {1, 1, 1};                // -1 si el angulo baja al alejarse del switch
+const int RECORRIDO[3] = {200, 120, 150};        // grados que puede girar desde el switch
+const float ANGULO_MUNECA_0 = 0;                 // giro de la ficha con la muneca en 0
+const int SENTIDO_MUNECA = 1;
+
+// ----- Servos -----
+const int MUNECA_0 = 10;
+const int MUNECA_90 = 105;
+const int DEDOS_CERRADOS = 0;
+const int DEDOS_ABIERTOS = 25;
+const int DEDOS_AGARRE = 8;
+
+const int LENTO = 100;  // pasos por segundo
+const int RAPIDO = 400;
+
+Servo muneca;
+Servo dedos;
+long posicion[3];  // pasos desde el switch
+bool ceroHecho = false;
+
+// La letra p detiene el movimiento
+bool parar() {
+  return Serial.peek() == 'p';
 }
 
-void mostrarAngulos(Angulos a) {
-  Serial.println("cadera " + String(a.cadera) + "  hombro " + String(a.hombro) +
-                 "  codo " + String(a.codo) + "  muneca " + String(a.muneca));
+void darPaso(int i, bool haciaSwitch) {
+  digitalWrite(DIR[i], haciaSwitch ? HACIA_SWITCH[i] : !HACIA_SWITCH[i]);
+  delayMicroseconds(10);
+  digitalWrite(PASO[i], HIGH);
+  delayMicroseconds(10);
+  digitalWrite(PASO[i], LOW);
+  posicion[i] += haciaSwitch ? -1 : 1;
 }
 
-void mostrarAyuda() {
-  Serial.println();
-  Serial.println("cero                         buscar los switches");
-  Serial.println("ir x y z giro                llevar los dedos a un punto");
-  Serial.println("angulos c h k m              mover cadera, hombro, codo y muneca");
-  Serial.println("donde                        ver donde esta el brazo");
-  Serial.println("abrir, cerrar, agarrar       mover los dedos");
-  Serial.println("on, off                      activar o soltar los motores");
-  Serial.println("directa c h k m              probar la ecuacion sin mover");
-  Serial.println("inversa x y z giro           probar la ecuacion sin mover");
-  Serial.println("Para detener un movimiento, escriban cualquier cosa.");
+void esperar(int velocidad) {
+  delayMicroseconds(1000000 / velocidad);
 }
 
-bool sePuedeMover() {
-  if (!MEDIDAS_LISTAS) {
-    Serial.println("Faltan las medidas en configuracion.h");
-    return false;
-  }
-  if (!tieneCero()) {
-    Serial.println("Primero hagan cero.");
-    return false;
+// Se lee varias veces por el ruido de los motores
+bool tocaSwitch(int i) {
+  for (int n = 0; n < 5; n++) {
+    if (digitalRead(SWITCH[i]) == HIGH) return false;
+    delayMicroseconds(100);
   }
   return true;
 }
 
-// Calcula los angulos y los mete en la directa para ver si da el mismo punto
-bool calcularAngulos(Punto destino, Angulos &angulos) {
-  if (!cinematicaInversa(destino, angulos)) {
-    Serial.println("El brazo no llega a ese punto.");
-    return false;
+bool acercar(int i, int grados, int velocidad) {
+  for (long n = grados * PASOS_POR_GRADO[i]; n > 0; n--) {
+    if (tocaSwitch(i)) return true;
+    if (parar()) return false;
+    darPaso(i, true);
+    esperar(velocidad);
   }
-  mostrarAngulos(angulos);
-
-  Punto p = cinematicaDirecta(angulos);
-  float error = fabs(p.x - destino.x) + fabs(p.y - destino.y) + fabs(p.z - destino.z);
-  bool mismoGiro = cos(radians(p.giro - destino.giro)) > 0.999;
-
-  if (error < 1 && mismoGiro) {
-    return true;
-  }
-  Serial.println("La inversa y la directa no coinciden. La directa da:");
-  mostrarPunto(p);
   return false;
 }
 
-void irAlPunto(Punto destino) {
-  if (destino.z < 0) {
-    Serial.println("Ese punto esta debajo de la mesa.");
-    return;
-  }
-  Angulos angulos = {0, 0, 0, 0};
-  if (calcularAngulos(destino, angulos) && moverBrazo(angulos)) {
-    Serial.println("Llego.");
-  }
-}
-
-void probarInversa(Punto destino) {
-  Angulos angulos = {0, 0, 0, 0};
-  if (calcularAngulos(destino, angulos)) {
-    Serial.println("La inversa y la directa coinciden.");
-  }
-}
-
-void mostrarDondeEsta() {
-  Angulos angulos = dondeEstaElBrazo();
-  mostrarAngulos(angulos);
-  mostrarPunto(cinematicaDirecta(angulos));
-}
-
-// Saca la primera palabra de la linea
-String siguientePalabra() {
-  linea.trim();
-  int fin = linea.indexOf(' ');
-  if (fin < 0) {
-    fin = linea.length();
-  }
-  String palabra = linea.substring(0, fin);
-  linea.remove(0, fin);
-  return palabra;
-}
-
-bool leerNumeros(float numeros[4]) {
-  for (int i = 0; i < 4; i++) {
-    String palabra = siguientePalabra();
-    if (!isDigit(palabra[palabra.length() - 1])) {
-      Serial.println("Faltan numeros. Ejemplo: ir 150 0 50 0");
-      return false;
-    }
-    numeros[i] = palabra.toFloat();
+// Se aleja hasta soltar el switch y luego 5 grados mas
+bool alejar(int i) {
+  long maximo = 60 * PASOS_POR_GRADO[i];
+  long extra = 5 * PASOS_POR_GRADO[i];
+  while (extra > 0) {
+    if (tocaSwitch(i)) maximo--;
+    else extra--;
+    if (maximo == 0 || parar()) return false;
+    darPaso(i, false);
+    esperar(RAPIDO);
   }
   return true;
 }
 
-void ejecutarComando() {
-  String comando = siguientePalabra();
-  float n[4];
+// Toca el switch rapido, se aleja y lo toca otra vez lento
+bool ceroDe(int i) {
+  if (tocaSwitch(i) && !alejar(i)) return false;
+  if (!acercar(i, RECORRIDO[i], RAPIDO)) return false;
+  if (!alejar(i)) return false;
+  if (!acercar(i, 70, LENTO)) return false;
+  posicion[i] = 0;
+  return true;
+}
 
-  if (comando == "cero") {
-    hacerCero();
-  } else if (comando == "ir") {
-    if (leerNumeros(n) && sePuedeMover()) irAlPunto({n[0], n[1], n[2], n[3]});
-  } else if (comando == "angulos") {
-    if (leerNumeros(n) && sePuedeMover()) moverBrazo({n[0], n[1], n[2], n[3]});
-  } else if (comando == "directa") {
-    if (leerNumeros(n)) mostrarPunto(cinematicaDirecta({n[0], n[1], n[2], n[3]}));
-  } else if (comando == "inversa") {
-    if (leerNumeros(n)) probarInversa({n[0], n[1], n[2], n[3]});
-  } else if (comando == "donde") {
-    if (sePuedeMover()) mostrarDondeEsta();
-  } else if (comando == "abrir") {
-    abrirDedos();
-  } else if (comando == "cerrar") {
-    cerrarDedos();
-  } else if (comando == "agarrar") {
-    agarrarFicha();
-  } else if (comando == "on") {
-    activarMotores();
-  } else if (comando == "off") {
-    soltarMotores();
-  } else {
-    mostrarAyuda();
+void hacerCero() {
+  ceroHecho = false;
+  if (!MEDIDAS_LISTAS) {
+    Serial.println("ERROR: faltan medidas");
+    return;
   }
+  for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], LOW);
+  delay(5);
+
+  // Primero hombro y codo, para girar la cadera con el brazo recogido
+  ceroHecho = ceroDe(1) && ceroDe(2) && ceroDe(0);
+  Serial.println(ceroHecho ? "LISTO" : "ERROR: no se completo el cero");
+}
+
+bool moverServo(Servo &servo, int destino) {
+  int angulo = servo.read();
+  while (angulo != destino) {
+    if (parar()) return false;
+    angulo += (destino > angulo) ? 1 : -1;
+    servo.write(angulo);
+    delay(15);
+  }
+  return true;
+}
+
+void moverDedos(int destino) {
+  if (!dedos.attached()) {
+    dedos.write(DEDOS_CERRADOS);
+    dedos.attach(6);
+  }
+  Serial.println(moverServo(dedos, destino) ? "LISTO" : "ERROR: detenido");
+}
+
+// Cinematica inversa. Devuelve false si el brazo no llega
+bool calcularAngulos(float x, float y, float z, float q[3]) {
+  float r = sqrt(x * x + y * y);
+  float h = L1 - (z + GRIPPER);
+
+  float cosQ3 = (r * r + h * h - L2 * L2 - L3 * L3) / (2 * L2 * L3);
+  if (cosQ3 < -1 || cosQ3 > 1) return false;
+  float senQ3 = sqrt(1 - cosQ3 * cosQ3);
+
+  q[0] = degrees(atan2(y, x));
+  q[1] = degrees(atan2(h, r) - atan2(L3 * senQ3, L2 + L3 * cosQ3));
+  q[2] = degrees(atan2(senQ3, cosQ3));
+  return true;
+}
+
+// Deja el angulo entre 0 y 360
+float normalizar(float grados) {
+  grados = fmod(grados, 360);
+  if (grados < 0) grados += 360;
+  if (grados > 359.5) grados = 0;
+  return grados;
+}
+
+// Los tres motores arrancan y terminan juntos
+bool moverMotores(long destino[3]) {
+  long pasos[3];
+  long cuenta[3] = {0, 0, 0};
+  bool haciaSwitch[3];
+  long total = 0;
+
+  for (int i = 0; i < 3; i++) {
+    pasos[i] = abs(destino[i] - posicion[i]);
+    haciaSwitch[i] = destino[i] < posicion[i];
+    total = max(total, pasos[i]);
+  }
+
+  for (long n = 0; n < total; n++) {
+    if (parar()) return false;
+    for (int i = 0; i < 3; i++) {
+      cuenta[i] += pasos[i];
+      if (cuenta[i] >= total) {
+        cuenta[i] -= total;
+        darPaso(i, haciaSwitch[i]);
+      }
+    }
+    // Arranca y frena suave para que el gripper no se balancee
+    esperar(min(LENTO + min(n, total - n), RAPIDO));
+  }
+  return true;
+}
+
+void irAlPunto(float x, float y, float z, float giro) {
+  float q[3];
+  long destino[3];
+
+  if (z < 0 || !calcularAngulos(x, y, z, q)) {
+    Serial.println("ERROR: el brazo no llega");
+    return;
+  }
+  Serial.println("cadera " + String(q[0]) + ", hombro " + String(q[1]) + ", codo " + String(q[2]));
+
+  if (!ceroHecho) {
+    Serial.println("ERROR: falta hacer cero");
+    return;
+  }
+
+  for (int i = 0; i < 3; i++) {
+    float grados = normalizar((q[i] - ANGULO_EN_SWITCH[i]) * SENTIDO[i]);
+    if (grados > RECORRIDO[i] + 0.5) {
+      Serial.println("ERROR: fuera del recorrido");
+      return;
+    }
+    destino[i] = round(grados * PASOS_POR_GRADO[i]);
+  }
+
+  // La muneca compensa lo que gira la cadera
+  float gradosMuneca = normalizar((giro - q[0] - ANGULO_MUNECA_0) * SENTIDO_MUNECA);
+  if (gradosMuneca > 90.5) {
+    Serial.println("ERROR: la muneca no llega a ese giro");
+    return;
+  }
+
+  if (!muneca.attached()) {
+    muneca.write(MUNECA_0);
+    muneca.attach(44);
+  }
+  int destinoMuneca = round(MUNECA_0 + gradosMuneca * (MUNECA_90 - MUNECA_0) / 90);
+  bool llego = moverServo(muneca, destinoMuneca) && moverMotores(destino);
+  Serial.println(llego ? "LISTO" : "ERROR: detenido");
+}
+
+// Separa los cuatro numeros y va al punto
+void leerPunto(String linea) {
+  float n[4];
+  char *texto = &linea[0];
+  for (int i = 0; i < 4; i++) {
+    char *fin;
+    n[i] = strtod(texto, &fin);
+    if (fin == texto || !isfinite(n[i])) {
+      Serial.println("ERROR: se espera x y z giro");
+      return;
+    }
+    texto = fin;
+  }
+  irAlPunto(n[0], n[1], n[2], n[3]);
 }
 
 void setup() {
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(ENABLE[i], HIGH);  // HIGH deja el motor suelto
+    pinMode(ENABLE[i], OUTPUT);
+    pinMode(DIR[i], OUTPUT);
+    pinMode(PASO[i], OUTPUT);
+    pinMode(SWITCH[i], INPUT_PULLUP);
+  }
   Serial.begin(115200);
-  Serial.setTimeout(200);
-  prepararMotores();
-  mostrarAyuda();
+  Serial.println("Comandos: cero, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
 }
 
 void loop() {
-  if (Serial.available()) {
-    linea = Serial.readStringUntil('\n');
-    linea.toLowerCase();
-    linea.replace(',', '.');
-    ejecutarComando();
+  if (!Serial.available()) return;
+
+  String linea = Serial.readStringUntil('\n');
+  linea.trim();
+
+  if (linea == "cero") {
+    hacerCero();
+  } else if (linea == "abrir") {
+    moverDedos(DEDOS_ABIERTOS);
+  } else if (linea == "cerrar") {
+    moverDedos(DEDOS_CERRADOS);
+  } else if (linea == "agarrar") {
+    moverDedos(DEDOS_AGARRE);
+  } else if (linea == "soltar") {
+    for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], HIGH);
+    ceroHecho = false;
+    Serial.println("LISTO");
+  } else if (linea == "parar") {
+    Serial.println("LISTO");
+  } else {
+    leerPunto(linea);
   }
 }

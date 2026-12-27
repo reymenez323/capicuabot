@@ -53,14 +53,7 @@ Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico m
 
 ## Ir a un punto
 
-El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve la punta de los dedos a un punto `x y z giro`. Usa la calibración guardada con `prueba_cero`.
-
-| Archivo | Contenido |
-|---|---|
-| `cinematica.cpp` | Ecuaciones de la directa y la inversa |
-| `configuracion.h` | Medidas del brazo, ángulos en los switches, recorridos y velocidades |
-| `motores.cpp` | Cero, motores y servos |
-| `main.cpp` | Comandos |
+El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve la punta de los dedos a un punto `x y z giro`. Está todo en un solo archivo. El Arduino solo es el controlador del brazo: la computadora decide la jugada y le envía los puntos.
 
 Ecuaciones de la inversa, con `L1` = altura del hombro, `L2` y `L3` = eslabones, y `P` = posición de la muñeca (la punta de los dedos más el largo del gripper en z):
 
@@ -74,7 +67,7 @@ q4 = giro - q1
 
 `q2` y `q3` aumentan hacia abajo, y la solución siempre es con el codo arriba. Suponen que los ejes de la cadera y del hombro se cruzan; falta confirmarlo en el CAD.
 
-Antes de moverse comprueba que la directa y la inversa coincidan y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
+Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 
 ## Secuencia de pick & place
 
@@ -99,16 +92,19 @@ El software debe determinar dónde cae la ficha considerando:
 
 ## Comunicación con el Arduino Mega
 
-Protocolo propuesto por serial (USB), con confirmación de cada comando:
+Por serial (USB) a 115200, una línea por comando. La computadora debe esperar la respuesta antes de enviar el siguiente:
 
 ```
-> HOME
-< OK
-> MOVE x=182.5 y=97.3 z=40 r=88
-< OK
-> GRIP CLOSE
-< OK
+> cero
+< LISTO
+> 150 0 50 0
+< cadera 0.00, hombro -62.46, codo 88.81
+< LISTO
+> agarrar
+< LISTO
 ```
+
+Un punto es `x y z giro`, en milímetros y grados. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

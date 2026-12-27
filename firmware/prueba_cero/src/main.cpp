@@ -72,6 +72,11 @@ Calibracion calibracion;
 
 const int DIRECCION_DEDOS = 100;
 const int VERSION_DEDOS = 1301;
+
+// Respaldo: se usa si la EEPROM esta vacia o se borra
+const int RESPALDO_CERRADO = 0;
+const int RESPALDO_ABIERTO = 25;
+const int RESPALDO_AGARRE = 8;
 CalibracionDedos calDedos;
 
 void guardarCalibracion() {
@@ -82,8 +87,8 @@ void guardarCalibracionDedos() {
   EEPROM.put(DIRECCION_DEDOS, calDedos);
 }
 
-void borrarCalibracionDedos() {
-  calDedos = {VERSION_DEDOS, SIN_CALIBRAR, SIN_CALIBRAR, SIN_CALIBRAR};
+void usarRespaldoDedos() {
+  calDedos = {VERSION_DEDOS, RESPALDO_CERRADO, RESPALDO_ABIERTO, RESPALDO_AGARRE};
   guardarCalibracionDedos();
 }
 
@@ -105,7 +110,7 @@ void cargarCalibracion() {
   }
   EEPROM.get(DIRECCION_DEDOS, calDedos);
   if (calDedos.version != VERSION_DEDOS) {
-    borrarCalibracionDedos();
+    usarRespaldoDedos();
   }
 }
 
@@ -618,11 +623,11 @@ void ejecutar(String linea) {
     Serial.println("Motores sueltos. Hay que volver a hacer cero.");
   } else if (comando == "borrar") {
     calibracionDeFabrica();
-    borrarCalibracionDedos();
+    usarRespaldoDedos();
     for (Eje &eje : ejes) {
       eje.tieneCero = false;
     }
-    Serial.println("Calibracion borrada.");
+    Serial.println("Calibracion borrada. Los dedos vuelven a los valores de respaldo.");
   } else if (comando == "cero" && partes[1] == "") {
     hacerCeroTodos();
   } else if (comando == "probar" && partes[1] == "") {

@@ -43,10 +43,11 @@ struct ServoRobot {
   Servo servo;
   int pin;
   int angulo;
+  bool pasoPorCeroFisico;
 };
 
-ServoRobot muneca = {Servo(), PIN_MUNECA, 0};
-ServoRobot dedos = {Servo(), PIN_DEDOS, DEDOS_ABIERTOS};
+ServoRobot muneca = {Servo(), PIN_MUNECA, 0, false};
+ServoRobot dedos = {Servo(), PIN_DEDOS, DEDOS_ABIERTOS, false};
 
 // Esto se guarda en la EEPROM y no se pierde al apagar
 struct Calibracion {
@@ -364,6 +365,26 @@ void moverServo(ServoRobot &s, int destino) {
   Serial.println("Servo en " + String(s.angulo));
 }
 
+void irAlCeroFisico(ServoRobot &s) {
+  if (!s.servo.attached()) {
+    s.angulo = 0;
+  }
+  moverServo(s, 0);
+  if (s.angulo != 0) {
+    return;
+  }
+  delay(1000);
+  s.pasoPorCeroFisico = true;
+  Serial.println("Este es el 0 fisico del servo.");
+}
+
+bool puedeCalibrarse(ServoRobot &s, String nombre) {
+  if (!s.pasoPorCeroFisico) {
+    Serial.println("Primero mandalo al 0 fisico. Escribe: fisico " + nombre);
+  }
+  return s.pasoPorCeroFisico;
+}
+
 // "40" va a ese angulo, "+5" o "-5" se mueve desde donde esta
 void ajustarServo(ServoRobot &s, String valor) {
   bool relativo = valor.startsWith("+") || valor.startsWith("-");
@@ -372,6 +393,9 @@ void ajustarServo(ServoRobot &s, String valor) {
 }
 
 void guardarMuneca(String posicion) {
+  if (!puedeCalibrarse(muneca, "muneca")) {
+    return;
+  }
   if (posicion == "0") {
     calibracion.muneca0 = muneca.angulo;
     calibracion.muneca90 = muneca.angulo + (muneca.angulo <= 90 ? 90 : -90);
@@ -392,6 +416,9 @@ void guardarMuneca(String posicion) {
 }
 
 void guardarAgarre() {
+  if (!puedeCalibrarse(dedos, "dedos")) {
+    return;
+  }
   if (dedos.angulo == DEDOS_ABIERTOS) {
     Serial.println("Los dedos estan abiertos. Cierralos sobre una ficha primero.");
     return;
@@ -417,6 +444,7 @@ void mostrarAyuda() {
   Serial.println("cero [eje]             hacer cero");
   Serial.println("mover <eje> <grados>   mover despues del cero (ej: mover codo 30)");
   Serial.println("on / off               activar o soltar los motores");
+  Serial.println("fisico <muneca|dedos>  mandar el servo a su 0 fisico");
   Serial.println("servo <muneca|dedos> <angulo, +n o -n>");
   Serial.println("guardar muneca 0 | guardar muneca 90 | guardar agarre");
   Serial.println("muneca 0 | muneca 90 | abrir | agarrar");
@@ -505,6 +533,10 @@ void ejecutar(String linea) {
     }
   } else if (comando == "cero" || comando == "probar" || comando == "invertir" || comando == "mover") {
     comandoDeEje(comando, partes[1], partes[2]);
+  } else if (comando == "fisico" && partes[1] == "muneca") {
+    irAlCeroFisico(muneca);
+  } else if (comando == "fisico" && partes[1] == "dedos") {
+    irAlCeroFisico(dedos);
   } else if (comando == "servo" && partes[1] == "muneca" && partes[2] != "") {
     ajustarServo(muneca, partes[2]);
   } else if (comando == "servo" && partes[1] == "dedos" && partes[2] != "") {

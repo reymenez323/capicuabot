@@ -38,6 +38,8 @@ Antes del primer homing hay que verificar el switch y el sentido de giro de cada
 | Muñeca | 0° y 90° |
 | Dedos | 0 = totalmente abierto; el ángulo de agarre se calibra con una ficha |
 
+Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico muneca` o `fisico dedos`).
+
 ## Qué debe resolver
 
 - Modelar el brazo (parámetros Denavit-Hartenberg) con la geometría del CAD.

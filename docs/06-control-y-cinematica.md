@@ -49,7 +49,20 @@ Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico m
 - **Cinemática inversa:** de la posición y orientación deseadas a ángulos articulares.
 - **Trayectorias** suaves, con límites de velocidad y aceleración.
 - **Calibración** entre las coordenadas de la cámara y las de la base del brazo.
-- **Verticalidad del gripper:** hombro y codo son dos articulaciones de cabeceo, así que hay que definir cómo se mantiene el gripper vertical (paralelogramo con varillas, transmisión 1:1 o un motor adicional). Está identificado en el DFMEA.
+- **Verticalidad del gripper:** cuelga siempre vertical por su propio peso. La punta de los dedos queda a una distancia fija por debajo de la muñeca. Hay que mover el brazo con suavidad para que no se balancee.
+
+## Ir a un punto
+
+El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve la punta de los dedos a un punto `x y z giro`. Usa la calibración guardada con `prueba_cero`.
+
+| Archivo | Contenido |
+|---|---|
+| `cinematica.cpp` | Ecuaciones de la directa y la inversa (por completar) |
+| `configuracion.h` | Medidas del brazo, ángulos en los switches, recorridos y velocidades |
+| `motores.cpp` | Cero, motores y servos |
+| `main.cpp` | Comandos |
+
+Antes de moverse comprueba que la directa y la inversa coincidan y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 
 ## Secuencia de pick & place
 

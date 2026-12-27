@@ -28,7 +28,7 @@ Modos de falla identificados por el equipo, ordenados por RPN (severidad × prob
 | Backlash excesivo | 5 | 8 | 3 | 120 | Aproximación unidireccional, resorte o contrapeso en el hombro |
 | Eje del motor incompatible con el reductor | 6 | 10 | 2 | 120 | Cambiar de reductor o acortar el eje; verificar antes de comprar |
 | Ficha desalineada respecto al gripper | 5 | 6 | 4 | 120 | Plantilla de alimentación, dedos autocentrantes, tolerancias de las fichas |
-| Pérdida de verticalidad al mover hombro y codo | 5 | 8 | 3 | 120 | Paralelogramo, transmisión 1:1 o motor extra de cabeceo; validar en CAD |
+| Pérdida de verticalidad al mover hombro y codo | 5 | 8 | 3 | 120 | El gripper cuelga vertical por su propio peso; mover con rampas y esperar a que deje de balancearse |
 | Vibración o resonancia a baja velocidad | 4 | 6 | 4 | 96 | Micropaso de 1/8 o más, evitar la banda de resonancia |
 | Poleas que patinan | 5 | 6 | 3 | 90 | Verificar la tensión de las correas |
 | Fuerza de agarre excesiva | 5 | 4 | 4 | 80 | Limitar recorrido o fuerza, dedos con elasticidad |

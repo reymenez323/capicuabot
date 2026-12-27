@@ -326,20 +326,33 @@ void probarEje(int i) {
   activarMotores();
 
   while (true) {
-    Serial.println("Moviendo " + ejes[i].nombre + " " + String(GRADOS_PRUEBA) + " grados...");
-    Resultado resultado = girar(i, true, gradosAPasos(i, GRADOS_PRUEBA), ejes[i].velocidadRapida);
+    long pasos = gradosAPasos(i, GRADOS_PRUEBA);
+
+    Serial.println("1. Hacia el switch, " + String(GRADOS_PRUEBA) + " grados");
+    Resultado resultado = girar(i, true, pasos, ejes[i].velocidadRapida);
     if (resultado == PARADO) {
       return;
     }
     if (resultado == TOCO_SWITCH) {
       Serial.println("Toco su switch.");
-      break;
+    }
+    delay(1000);
+
+    Serial.println("2. De regreso, " + String(GRADOS_PRUEBA) + " grados");
+    if (girar(i, false, pasos, ejes[i].velocidadRapida) == PARADO) {
+      return;
     }
 
-    Serial.println("Se acerco al switch? (s / n / salir)");
+    Serial.println("El movimiento 1 se acerco al switch y el 2 se alejo? (s / n / igual / salir)");
+    Serial.println("n = fue al reves, igual = los dos giraron hacia el mismo lado");
     String respuesta = leerLinea();
     if (respuesta == "s") {
       break;
+    }
+    if (respuesta == "igual") {
+      Serial.println("El motor no obedece DIR. Revisa el cable del pin " + String(ejes[i].pinDir) +
+                     " a DIR+, DIR- a GND y las bobinas del motor.");
+      return;
     }
     if (respuesta != "n") {
       Serial.println("Prueba cancelada.");

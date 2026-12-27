@@ -16,7 +16,8 @@ const int DIR[3] = {7, 9, 11};
 const int PASO[3] = {8, 10, 12};
 const int ENABLE[3] = {23, 24, 25};
 const int SWITCH[3] = {2, 3, 4};
-const float PASOS_POR_GRADO[3] = {17.778, 88.889, 22.222}; // 1600 * reduccion / 360
+const int REDUCCION[3] = {4, 20, 5};
+const int PASOS_POR_VUELTA = 1600;  // del motor: 200 pasos con micropaso de 1/8
 
 // Falta medir estos valores. Al terminar, cambiar MEDIDAS_LISTAS a true
 const bool MEDIDAS_LISTAS = false;
@@ -47,6 +48,10 @@ bool parar() {
   return Serial.peek() == 'p';
 }
 
+long gradosAPasos(int i, float grados) {
+  return round(grados * PASOS_POR_VUELTA * REDUCCION[i] / 360);
+}
+
 void darPaso(int i, bool haciaSwitch) {
   digitalWrite(DIR[i], haciaSwitch ? HACIA_SWITCH[i] : !HACIA_SWITCH[i]);
   delayMicroseconds(10);
@@ -70,7 +75,7 @@ bool tocaSwitch(int i) {
 }
 
 bool acercar(int i, int grados, int velocidad) {
-  for (long n = grados * PASOS_POR_GRADO[i]; n > 0; n--) {
+  for (long n = gradosAPasos(i, grados); n > 0; n--) {
     if (tocaSwitch(i)) return true;
     if (parar()) return false;
     darPaso(i, true);
@@ -81,8 +86,8 @@ bool acercar(int i, int grados, int velocidad) {
 
 // Se aleja hasta soltar el switch y luego 5 grados mas
 bool alejar(int i) {
-  long maximo = 60 * PASOS_POR_GRADO[i];
-  long extra = 5 * PASOS_POR_GRADO[i];
+  long maximo = gradosAPasos(i, 60);
+  long extra = gradosAPasos(i, 5);
   while (extra > 0) {
     if (tocaSwitch(i)) maximo--;
     else extra--;
@@ -208,7 +213,7 @@ void irAlPunto(float x, float y, float z, float giro) {
       Serial.println("ERROR: fuera del recorrido");
       return;
     }
-    destino[i] = round(grados * PASOS_POR_GRADO[i]);
+    destino[i] = gradosAPasos(i, grados);
   }
 
   // La muneca compensa lo que gira la cadera

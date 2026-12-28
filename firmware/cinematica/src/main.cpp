@@ -9,7 +9,7 @@
 const float L1 = 97.37;       // altura del hombro
 const float L2 = 150;         // hombro a codo
 const float L3 = 90;          // codo a muneca
-const float GRIPPER = 140.44; // muneca a punta de los dedos
+const float GRIPPER = 145.44; // muneca a punta de los dedos
 
 // ----- Motores, en orden: cadera, hombro, codo -----
 const int DIR[3] = {7, 9, 11};
@@ -234,6 +234,17 @@ void irAlPunto(float x, float y, float z, float giro) {
   Serial.println(llego ? "LISTO" : "ERROR: detenido");
 }
 
+// Regresa al cero del robot sin volver a buscar los switches
+void irAlInicio() {
+  if (!ceroHecho) {
+    Serial.println("ERROR: falta hacer cero");
+    return;
+  }
+  long destino[3] = {0, 0, 0};
+  bool llego = moverMotores(destino) && moverServo(muneca, MUNECA_0);
+  Serial.println(llego ? "LISTO" : "ERROR: detenido");
+}
+
 // Cinematica directa: calcula donde estan los dedos segun los pasos dados
 void mostrarPosicion() {
   if (!ceroHecho) {
@@ -287,7 +298,7 @@ void setup() {
     pinMode(SWITCH[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
-  Serial.println("Comandos: cero, donde, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
+  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
 }
 
 void loop() {
@@ -298,6 +309,8 @@ void loop() {
 
   if (linea == "cero") {
     hacerCero();
+  } else if (linea == "inicio") {
+    irAlInicio();
   } else if (linea == "donde") {
     mostrarPosicion();
   } else if (linea == "abrir") {

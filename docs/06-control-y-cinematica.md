@@ -9,7 +9,7 @@
 | Codo | Cabeceo | 5:1 | 1000 |
 | Muñeca | Giro de la ficha (servo, 90° de recorrido) | 1:1 | — |
 
-Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Medidas: altura del hombro = 9.737 cm, eslabón 1 = 15 cm, eslabón 2 = 9 cm, de la muñeca a la punta de los dedos = 14.044 cm.
+Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Medidas: altura del hombro = 9.737 cm, eslabón 1 = 15 cm, eslabón 2 = 9 cm, de la muñeca a la punta de los dedos = 14.544 cm.
 
 ## Control en lazo abierto
 
@@ -106,7 +106,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z giro`, en milímetros y grados. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

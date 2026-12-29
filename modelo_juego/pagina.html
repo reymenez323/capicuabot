@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot de dominó</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --fondo: #14181d; --panel: #1e242b; --borde: #333c46;
+    --texto: #eef1f4; --suave: #a3aeb9; --oro: #f2c14e;
+    --pano: #11603b; --verde: #2c9a5f; --rojo: #c9443e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; padding: 14px; display: grid; gap: 14px;
+    grid-template: "izq der" minmax(0, 1fr) / minmax(0, 1.15fr) minmax(0, 1fr);
+    background: var(--fondo); color: var(--texto);
+    font: 16px/1.4 "Segoe UI", system-ui, sans-serif;
+  }
+  section {
+    background: var(--panel); border: 1px solid var(--borde);
+    border-radius: 10px; padding: 12px 14px; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  h2 { margin: 0; font-size: 1rem; font-weight: 600; }
+  header { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+  .izq { grid-area: izq; display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+  .der { grid-area: der; display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+  #camara, #jugadas { flex: 1; }
+
+  .visor { position: relative; flex: 1; min-height: 160px; background: #000; border-radius: 6px; overflow: hidden; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #aviso {
+    position: absolute; inset: 0; display: flex; flex-direction: column; gap: 12px;
+    align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--suave);
+  }
+  #aviso[hidden] { display: none; }
+  select, #reintentar {
+    font: inherit; font-size: .9rem; color: var(--texto); background: #2a323b;
+    border: 1px solid var(--borde); border-radius: 6px; padding: 5px 9px; max-width: 60%;
+  }
+
+  #mano { display: flex; flex-wrap: wrap; gap: 10px; min-height: 104px; align-items: flex-end; }
+  #mano figure { margin: 0; text-align: center; font-size: .78rem; color: var(--suave); width: 62px; }
+  #mano svg { width: 48px; height: 92px; display: block; margin: 0 auto 4px; }
+  #mano .no svg { opacity: .35; }
+  #mano .elegida svg { filter: drop-shadow(0 0 5px var(--oro)); }
+  #mano .elegida figcaption { color: var(--oro); font-weight: 600; }
+
+  .botones { display: flex; gap: 12px; }
+  .botones button {
+    flex: 1; font: inherit; font-size: 1.15rem; font-weight: 600; color: #fff;
+    border: 0; border-radius: 8px; padding: 13px; cursor: pointer;
+  }
+  #jugar { background: #217a4a; } #jugar:hover { background: #268a54; }
+  #detener { background: #b53a34; } #detener:hover { background: #c9443e; }
+  button:disabled { background: #38414b !important; color: #929da8 !important; cursor: default; }
+  :focus-visible { outline: 3px solid var(--oro); outline-offset: 2px; }
+  #mensaje { margin: 0; min-height: 1.4em; }
+  #simulacion { font-size: .8rem; color: var(--oro); white-space: nowrap; }
+
+  #tablero { flex: 1; min-height: 160px; background: var(--pano); border-radius: 6px; position: relative; }
+  #tablero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #jugadores { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; color: var(--suave); }
+  #jugadores .turno { color: var(--oro); font-weight: 600; }
+
+  @media (max-width: 800px) {
+    body { height: auto; display: flex; flex-direction: column; }
+    .visor, #tablero { min-height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="izq">
+  <section id="camara">
+    <header><h2>Vista de la cámara</h2>
+      <select id="lista" aria-label="Elegir cámara" hidden></select></header>
+    <div class="visor">
+      <video id="video" autoplay playsinline muted></video>
+      <div id="aviso"><span id="avisoTexto">Permite el uso de la cámara en el navegador.</span>
+        <button id="reintentar" hidden>Reintentar</button></div>
+    </div>
+  </section>
+  <section>
+    <h2>Fichas a jugar</h2>
+    <div id="mano"></div>
+  </section>
+</div>
+<div class="der">
+  <section>
+    <header><h2>Control</h2><span id="simulacion">Partida simulada</span></header>
+    <div class="botones">
+      <button id="jugar">Jugar</button>
+      <button id="detener" disabled>Detener</button>
+    </div>
+    <p id="mensaje" role="status"></p>
+  </section>
+  <section id="jugadas">
+    <header><h2>Fichas jugadas</h2></header>
+    <div id="tablero"><svg id="mesa" role="img" aria-label="Fichas jugadas"></svg></div>
+    <div id="jugadores"></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// ---------- Cámara (el video no sale del navegador) ----------
+const video = $("video");
+let flujo = null;
+
+function avisar(texto) {
+  $("aviso").hidden = !texto;
+  $("avisoTexto").textContent = texto || "";
+  $("reintentar").hidden = !texto;
+}
+
+async function abrirCamara(id) {
+  flujo?.getTracks().forEach(t => t.stop());
+  flujo = null;
+  if (!navigator.mediaDevices) {
+    avisar("Abre la página desde http://localhost para poder usar la cámara.");
+    return;
+  }
+  try {
+    const tamano = { width: { ideal: 1280 }, height: { ideal: 720 } };
+    flujo = await navigator.mediaDevices.getUserMedia(
+      { video: id ? { ...tamano, deviceId: { exact: id } } : tamano });
+    video.srcObject = flujo;
+    avisar("");
+    flujo.getVideoTracks()[0].onended = () => avisar("Se perdió la conexión con la cámara.");
+    localStorage.setItem("camara", flujo.getVideoTracks()[0].getSettings().deviceId || "");
+  } catch (e) {
+    video.srcObject = null;
+    // La cámara guardada pudo desconectarse: se prueba con cualquiera.
+    if (id && (e.name === "OverconstrainedError" || e.name === "NotFoundError")) return abrirCamara();
+    avisar({
+      NotAllowedError: "El navegador no tiene permiso para usar la cámara. Actívalo en el icono junto a la dirección.",
+      NotFoundError: "No se encontró ninguna cámara conectada.",
+      NotReadableError: "Otro programa está usando la cámara. Ciérralo y vuelve a intentarlo.",
+    }[e.name] || "No se pudo abrir la cámara: " + e.message);
+  }
+  await listarCamaras();
+}
+
+async function listarCamaras() {
+  const camaras = (await navigator.mediaDevices.enumerateDevices())
+    .filter(d => d.kind === "videoinput" && d.deviceId);
+  $("lista").replaceChildren(...camaras.map((c, i) => new Option(c.label || "Cámara " + (i + 1), c.deviceId)));
+  $("lista").hidden = camaras.length < 2;
+  const actual = flujo?.getVideoTracks()[0].getSettings().deviceId;
+  if (actual) $("lista").value = actual;
+}
+
+$("lista").onchange = e => abrirCamara(e.target.value);
+$("reintentar").onclick = () => abrirCamara(localStorage.getItem("camara"));
+navigator.mediaDevices?.addEventListener("devicechange", listarCamaras);
+abrirCamara(localStorage.getItem("camara"));
+
+// ---------- Fichas en 2D: miden 2 x 1, con el primer número a la izquierda ----------
+const g = .25;
+const PUNTOS = [[], [[0, 0]], [[-g, -g], [g, g]], [[-g, -g], [0, 0], [g, g]],
+  [[-g, -g], [-g, g], [g, -g], [g, g]], [[-g, -g], [-g, g], [g, -g], [g, g], [0, 0]],
+  [[-g, -g], [0, -g], [g, -g], [-g, g], [0, g], [g, g]]];
+
+function dibujarFicha([a, b], x, y, angulo, resaltada) {
+  const puntos = [a, b].flatMap((n, mitad) => PUNTOS[n].map(([px, py]) =>
+    `<circle cx="${px + mitad - .5}" cy="${py}" r=".09"/>`)).join("");
+  return `<g transform="translate(${x} ${y}) rotate(${angulo})" fill="#17181c">
+    <rect x="-.97" y="-.47" width="1.94" height=".94" rx=".13" fill="#f7f3e3"
+      stroke="${resaltada ? "#f2c14e" : "#8b8471"}" stroke-width="${resaltada ? .1 : .03}"/>
+    <path d="M0 -.36V.36" stroke="#17181c" stroke-width=".04"/>${puntos}</g>`;
+}
+
+// La cadena crece desde la salida en dos brazos que doblan al llegar al
+// borde, así las fichas puestas no cambian de sitio.
+const LIMITE = 7;
+function colocarCadena(cadena, inicio) {
+  if (!cadena.length) return [];
+  const doble = cadena[inicio][0] === cadena[inicio][1];
+  const puestas = [{ ficha: cadena[inicio], x: 0, y: 0, angulo: doble ? 90 : 0 }];
+  const brazo = (fichas, s) => {
+    let x = s * (doble ? .5 : 1), y = 0, dx = s, dy = 0, fila = 0, sentido = s;
+    for (const [conecta, nuevo] of fichas) {
+      let cx, cy, giro = 0;
+      if (conecta === nuevo) {           // los dobles van atravesados
+        cx = x + dx / 2; cy = y + dy / 2; giro = 90;
+        x += dx; y += dy;
+      } else {
+        const doblar = dx ? x * dx + 2 > LIMITE : Math.abs(y - fila) >= 2.4;
+        if (doblar) {
+          const ex = x + dx / 2, ey = y + dy / 2;
+          if (dx) { fila = y; sentido = dx; dx = 0; dy = s; } else { dx = -sentido; dy = 0; }
+          cx = ex + dx / 2; cy = ey + dy / 2;
+          x = ex + dx * 1.5; y = ey + dy * 1.5;
+        } else {
+          cx = x + dx; cy = y + dy;
+          x += 2 * dx; y += 2 * dy;
+        }
+      }
+      puestas.push({ ficha: [conecta, nuevo], x: cx, y: cy,
+        angulo: Math.atan2(dy, dx) * 180 / Math.PI + giro });
+    }
+  };
+  brazo(cadena.slice(inicio + 1), 1);
+  brazo(cadena.slice(0, inicio).reverse().map(([a, b]) => [b, a]), -1);
+  return puestas;
+}
+
+const igual = (p, q) => p && q && Math.min(...p) === Math.min(...q) && Math.max(...p) === Math.max(...q);
+
+function pintarMesa({ cadena, inicio, ultima }) {
+  const puestas = colocarCadena(cadena, inicio);
+  const xs = puestas.map(p => p.x), ys = puestas.map(p => p.y);
+  // Encuadre mínimo fijo para que las primeras fichas no salgan enormes.
+  const mx = Math.max(LIMITE + 1.6, ...xs.map(x => Math.abs(x) + 1.3));
+  const my = Math.max(5, ...ys.map(y => Math.abs(y) + 1.3));
+  $("mesa").setAttribute("viewBox", `${-mx} ${-my} ${2 * mx} ${2 * my}`);
+  $("mesa").innerHTML = puestas.map(p =>
+    dibujarFicha(p.ficha, p.x, p.y, p.angulo, igual(p.ficha, ultima))).join("");
+  $("mesa").setAttribute("aria-label", cadena.length
+    ? "Fichas jugadas: " + cadena.map(f => f.join("/")).join(", ") : "Ninguna ficha jugada");
+}
+
+function pintarMano({ mano }) {
+  if (!mano.length) {
+    $("mano").textContent = "Aquí aparecerán las fichas del robot.";
+    return;
+  }
+  $("mano").innerHTML = mano.map(({ ficha, lados, elegida }) => {
+    const pie = elegida ? "Elegida" : lados.length === 2 ? "Ambos lados"
+      : lados.length ? "Se puede" : "No encaja";
+    return `<figure class="${elegida ? "elegida" : lados.length ? "" : "no"}">
+      <svg viewBox="-.53 -1.03 1.06 2.06" role="img" aria-label="${ficha.join("/")}">${dibujarFicha(ficha, 0, 0, 90, elegida)}</svg>
+      <figcaption>${pie}</figcaption></figure>`;
+  }).join("");
+}
+
+// ---------- Estado de la partida ----------
+let anterior = "";
+function mostrar(e) {
+  const texto = JSON.stringify(e);
+  if (texto === anterior) return;
+  anterior = texto;
+  $("mensaje").textContent = e.mensaje;
+  $("jugar").disabled = e.corriendo;
+  $("detener").disabled = !e.corriendo;
+  pintarMano(e);
+  pintarMesa(e);
+  $("jugadores").innerHTML = e.jugadores.map(j =>
+    `<span class="${j.turno ? "turno" : ""}">${j.nombre}: ${j.fichas}</span>`).join("")
+    + (e.pozo ? `<span>Pozo: ${e.pozo}</span>` : "");
+}
+
+let turno = 0;   // descarta respuestas viejas que lleguen tarde
+async function pedir(ruta, method = "GET") {
+  const mio = ++turno;
+  try {
+    const r = await fetch(ruta, { method });
+    if (!r.ok) throw new Error(r.status);
+    const e = await r.json();
+    if (mio === turno) mostrar(e);
+  } catch {
+    if (mio !== turno) return;
+    anterior = "";
+    $("mensaje").textContent = "Sin conexión con Python. ¿Sigue abierto web.py?";
+    $("jugar").disabled = $("detener").disabled = true;
+  }
+}
+
+$("jugar").onclick = () => pedir("/jugar", "POST");
+$("detener").onclick = () => pedir("/detener", "POST");
+(async function consultar() {
+  await pedir("/estado");
+  setTimeout(consultar, 400);
+})();
+</script>
+</body>
+</html>

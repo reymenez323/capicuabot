@@ -72,10 +72,10 @@ Antes de moverse solo comprueba que el brazo llegue. No hay límites por eje ni 
 
 ## Registrar las 7 fichas
 
-[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y` y `z` con un incremento en milímetros y la muñeca con otro en grados, ver las coordenadas y guardar la posición de cada ficha. *Ir* también gira la muñeca al ángulo guardado, cuando ya está encima de la ficha. Las guarda en `control_brazo/fichas.json`:
+[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y` y `z` con un incremento en milímetros y la muñeca con otro en grados, ver las coordenadas y guardar las 7 posiciones donde van las fichas. No importa qué ficha hay en cada una, solo dónde está. *Ir* también gira la muñeca al ángulo guardado, cuando ya está encima de la ficha. Llega 40 mm por encima; si a esa altura el brazo no alcanza, se acerca un poco a la base y baja en diagonal. Las guarda en `control_brazo/fichas.json`:
 
 ```json
-{"1": {"ficha": "6-4", "x": 180.0, "y": 30.0, "z": 5.0, "giro": 0.0}}
+{"1": {"x": 75.0, "y": 213.48, "z": 26.42, "giro": 105}}
 ```
 
 ## Secuencia de pick & place
@@ -115,7 +115,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 180° en sentido horario, en grados enteros; ningún otro comando la gira. La excepción es el primer `cero` después de encender el Arduino, que la pone en 0°. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 180° en sentido horario, en grados enteros. Ir a un punto no la gira. `inicio` la regresa a 0° al final, igual que el primer `cero` después de encender el Arduino. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

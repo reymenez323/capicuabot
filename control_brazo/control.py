@@ -1,10 +1,10 @@
-"""Mueve el brazo a mano y guarda dónde está cada una de las 7 fichas.
+"""Mueve el brazo a mano y guarda las 7 posiciones donde van las fichas.
 
     pip install pyserial
     python control.py
 """
 import json
-import re
+import math
 import threading
 import time
 import tkinter as tk
@@ -17,6 +17,8 @@ from serial.tools import list_ports
 archivoFichas = Path(__file__).with_name("fichas.json")
 cantidadFichas = 7
 alturaSegura = 40  # mm por encima de la ficha al llegar
+alcance = 239  # del hombro a la muñeca con el brazo casi estirado (150 + 90)
+gripperBajoHombro = 48.07  # largo del gripper menos la altura del hombro (145.44 - 97.37)
 
 nombresCoordenadas = ["X", "Y", "Z"]
 incrementos = ["0.5", "1", "2", "5", "10", "20"]  # mm
@@ -25,6 +27,15 @@ incrementosMuneca = ["1", "5", "10", "15", "45", "90"]  # grados enteros, por se
 
 class ErrorBrazo(Exception):
     pass
+
+
+def acercarAlBrazo(x, y, z):
+    """Si a esa altura el brazo no llega, da el punto más cercano en la misma dirección."""
+    distancia = math.hypot(x, y)
+    maxima = math.sqrt(max(alcance ** 2 - (z + gripperBajoHombro) ** 2, 0))
+    if distancia <= maxima:
+        return x, y, z
+    return x * maxima / distancia, y * maxima / distancia, z
 
 
 class Brazo:
@@ -100,8 +111,8 @@ class Brazo:
         arriba = z + alturaSegura
         actual = self.posicion()
         if actual[2] < arriba:
-            self.ir(actual[0], actual[1], arriba)
-        self.ir(x, y, arriba)
+            self.ir(*acercarAlBrazo(actual[0], actual[1], arriba))
+        self.ir(*acercarAlBrazo(x, y, arriba))
         self.girar(giro)
         self.enviar("abrir")
         self.ir(x, y, z)
@@ -116,17 +127,6 @@ def leerFichas():
 
 def guardarFichas(fichas):
     archivoFichas.write_text(json.dumps(fichas, indent=2, sort_keys=True), encoding="utf-8")
-
-
-def leerValor(texto):
-    """Convierte '64' o '6-4' en '6-4'. Vacío si todavía no se sabe la ficha."""
-    texto = texto.strip()
-    if not texto:
-        return ""
-    if not re.fullmatch(r"[0-6]\s*-?\s*[0-6]", texto):
-        raise ValueError("Escribe la ficha como 6-4, con números del 0 al 6.")
-    a, b = sorted((texto[0], texto[-1]), reverse=True)
-    return f"{a}-{b}"
 
 
 class Ventana(tk.Tk):
@@ -237,28 +237,21 @@ class Ventana(tk.Tk):
                        command=lambda t=texto, c=comando: self.comando(t, c)).pack(side="left", padx=2)
 
     def crearFichas(self):
-        marco = ttk.LabelFrame(self, text="Fichas", padding=8)
+        marco = ttk.LabelFrame(self, text="Posiciones de las fichas", padding=8)
         marco.grid(row=2, column=1, sticky="n", padx=(0, 8), pady=8)
-        for columna, texto in enumerate(("", "Ficha", "x, y, z, giro")):
-            ttk.Label(marco, text=texto).grid(row=0, column=columna, sticky="w", padx=4)
+        ttk.Label(marco, text="x, y, z, giro").grid(row=0, column=1, sticky="w", padx=4)
 
-        self.valores = {}
         self.guardados = {}
         for n in range(1, cantidadFichas + 1):
             clave = str(n)
-            self.valores[clave] = tk.StringVar()
-            self.guardados[clave] = tk.StringVar()
+            self.guardados[clave] = tk.StringVar(value="sin guardar")
             ttk.Label(marco, text=clave).grid(row=n, column=0)
-            entrada = ttk.Entry(marco, textvariable=self.valores[clave], width=6)
-            entrada.grid(row=n, column=1, padx=4)
-            entrada.bind("<Return>", lambda _, c=clave: self.cambiarValor(c))
-            ttk.Label(marco, textvariable=self.guardados[clave], width=30).grid(row=n, column=2, padx=4)
-            ttk.Button(marco, text="Guardar", command=lambda c=clave: self.guardar(c)).grid(row=n, column=3, pady=2)
-            ttk.Button(marco, text="Ir", width=5, command=lambda c=clave: self.irAFicha(c)).grid(row=n, column=4)
+            ttk.Label(marco, textvariable=self.guardados[clave], width=30).grid(row=n, column=1, padx=4)
+            ttk.Button(marco, text="Guardar", command=lambda c=clave: self.guardar(c)).grid(row=n, column=2, pady=2)
+            ttk.Button(marco, text="Ir", width=5, command=lambda c=clave: self.irAFicha(c)).grid(row=n, column=3)
 
-        ttk.Label(marco, text="Guardar anota la posición actual del brazo.\n"
-                              "Para cambiar solo la ficha, escríbela y pulsa Enter.").grid(
-            row=cantidadFichas + 1, column=0, columnspan=5, sticky="w", pady=(6, 0))
+        ttk.Label(marco, text="Guardar anota la posición actual del brazo.").grid(
+            row=cantidadFichas + 1, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
     # --- Movimiento. Se hace en otro hilo para que PARAR siempre responda
 
@@ -355,46 +348,17 @@ class Ventana(tk.Tk):
 
     # --- Fichas
 
-    def valorDe(self, clave):
-        """Lee la ficha escrita. Devuelve None si no es válida."""
-        try:
-            valor = leerValor(self.valores[clave].get())
-        except ValueError as error:
-            self.estado.set(str(error))
-            return None
-        for otra, ficha in self.fichas.items():
-            if valor and otra != clave and ficha["ficha"] == valor:
-                self.estado.set(f"La ficha {valor} ya está en la posición {otra}.")
-                return None
-        return valor
-
     def guardar(self, clave):
         if self.trabajo:
             return
         if not self.punto:
             self.estado.set("Primero haz home y lleva los dedos a la ficha.")
             return
-        valor = self.valorDe(clave)
-        if valor is None:
-            return
         if clave in self.fichas and not messagebox.askyesno(
                 "Reemplazar", f"La posición {clave} ya está guardada. ¿Reemplazarla?"):
             return
         x, y, z, giro = self.objetivo
-        self.fichas[clave] = {"ficha": valor, "x": x, "y": y, "z": z, "giro": giro}
-        self.anotar(clave)
-
-    def cambiarValor(self, clave):
-        valor = self.valorDe(clave)
-        if valor is None:
-            return
-        if clave not in self.fichas:
-            self.estado.set(f"Primero guarda la posición {clave}.")
-            return
-        self.fichas[clave]["ficha"] = valor
-        self.anotar(clave)
-
-    def anotar(self, clave):
+        self.fichas[clave] = {"x": x, "y": y, "z": z, "giro": giro}
         guardarFichas(self.fichas)
         self.mostrarFichas()
         self.estado.set(f"Posición {clave} guardada en {archivoFichas.name}.")
@@ -419,7 +383,6 @@ class Ventana(tk.Tk):
 
     def mostrarFichas(self):
         for clave, ficha in self.fichas.items():
-            self.valores[clave].set(ficha["ficha"])
             self.guardados[clave].set("{x:.1f}, {y:.1f}, {z:.1f}, {giro:.1f}".format(**ficha))
 
     def buscarPuertos(self):

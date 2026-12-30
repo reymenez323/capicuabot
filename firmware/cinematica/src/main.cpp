@@ -4,7 +4,7 @@
 // El Arduino solo controla el brazo: la computadora le envia por serial
 // el punto (x y z) y espera a que responda LISTO o ERROR.
 // En milimetros, por ejemplo: 150 0 50
-// La muneca es aparte y solo se mueve con girar, por ejemplo: girar 45
+// La muneca es aparte y se mueve con girar, por ejemplo: girar 45
 
 // ----- Medidas del brazo en mm -----
 const float alturaHombro = 97.37;   // L1, altura del hombro
@@ -236,6 +236,16 @@ void irAlPunto(float x, float y, float z) {
   Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
 }
 
+bool moverMuneca(int grados) {
+  while (giroMuneca != grados) {
+    if (parar()) return false;
+    giroMuneca += (grados > giroMuneca) ? 1 : -1;
+    muneca.writeMicroseconds(map(giroMuneca, 0, 180, pulsoMuneca0, pulsoMuneca180));
+    delay(15);
+  }
+  return true;
+}
+
 // De 0 (en la direccion del brazo) a 180 grados en sentido horario
 void girarMuneca(int grados) {
   if (!muneca.attached()) {
@@ -246,16 +256,7 @@ void girarMuneca(int grados) {
     Serial.println("ERROR: la muneca solo gira de 0 a 180");
     return;
   }
-  while (giroMuneca != grados) {
-    if (parar()) {
-      Serial.println("ERROR: detenido");
-      return;
-    }
-    giroMuneca += (grados > giroMuneca) ? 1 : -1;
-    muneca.writeMicroseconds(map(giroMuneca, 0, 180, pulsoMuneca0, pulsoMuneca180));
-    delay(15);
-  }
-  Serial.println("LISTO");
+  Serial.println(moverMuneca(grados) ? "LISTO" : "ERROR: detenido");
 }
 
 // Regresa al cero del robot sin volver a buscar los switches
@@ -265,7 +266,8 @@ void irAlInicio() {
     return;
   }
   long destino[3] = {0, 0, 0};
-  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
+  bool llego = moverMotores(destino) && moverMuneca(0);
+  Serial.println(llego ? "LISTO" : "ERROR: detenido");
 }
 
 // Cinematica directa: calcula donde estan los dedos segun los pasos dados

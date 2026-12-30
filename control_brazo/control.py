@@ -215,9 +215,9 @@ class Ventana(tk.Tk):
         """X y Y como se ven desde arriba, con el brazo en home apuntando hacia arriba (Y+)."""
         marco = ttk.Frame(padre)
         self.crearFlecha(marco, "▲\nY+", lambda: self.mover(1, 1)).grid(row=0, column=1, padx=2, pady=2)
-        self.crearFlecha(marco, "◀\nX−", lambda: self.mover(0, -1)).grid(row=1, column=0, padx=2, pady=2)
+        self.crearFlecha(marco, "◀\nX+", lambda: self.mover(0, 1)).grid(row=1, column=0, padx=2, pady=2)
         ttk.Label(marco, text="XY", font=("Segoe UI", 12, "bold")).grid(row=1, column=1)
-        self.crearFlecha(marco, "▶\nX+", lambda: self.mover(0, 1)).grid(row=1, column=2, padx=2, pady=2)
+        self.crearFlecha(marco, "▶\nX−", lambda: self.mover(0, -1)).grid(row=1, column=2, padx=2, pady=2)
         self.crearFlecha(marco, "▼\nY−", lambda: self.mover(1, -1)).grid(row=2, column=1, padx=2, pady=2)
         return marco
 

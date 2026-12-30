@@ -166,6 +166,7 @@ class Ventana(tk.Tk):
         self.buscarPuertos()
         ttk.Button(marco, text="Buscar", command=self.buscarPuertos).pack(side="left", padx=4)
         ttk.Button(marco, text="Conectar", command=self.conectar).pack(side="left")
+        ttk.Button(marco, text="Desconectar", command=self.desconectar).pack(side="left", padx=4)
         tk.Button(marco, text="PARAR", bg="#c62828", fg="white", width=14,
                   font=("Segoe UI", 12, "bold"), command=self.brazo.parar).pack(side="right")
 
@@ -412,8 +413,10 @@ class Ventana(tk.Tk):
         if self.punto:
             x, y, z, giro = self.punto
             self.coordenadas.set(f"x {x:7.2f}   y {y:7.2f}   z {z:7.2f}   giro {giro:6.2f}")
-        else:
+        elif self.brazo.puerto:
             self.coordenadas.set("Sin posición: falta hacer home")
+        else:
+            self.coordenadas.set("Sin conexión")
 
     def mostrarFichas(self):
         for clave, ficha in self.fichas.items():
@@ -430,6 +433,9 @@ class Ventana(tk.Tk):
         nombre = self.puertos.get()
         if nombre:
             self.hacer(f"Conectar a {nombre}", lambda: self.brazo.conectar(nombre))
+
+    def desconectar(self):
+        self.hacer("Desconectar", self.brazo.desconectar)
 
     def cerrar(self):
         if self.trabajo:

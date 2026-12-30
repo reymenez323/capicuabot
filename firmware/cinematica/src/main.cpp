@@ -20,7 +20,7 @@ const int pinSwitch[3] = {2, 3, 4};
 const int reduccion[3] = {4, 20, 5};
 const int pasosPorVuelta = 1600;  // del motor: 200 pasos con micropaso de 1/8
 
-const int nivelHaciaSwitch[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercarse al switch
+const int nivelHaciaSwitch[3] = {HIGH, HIGH, HIGH};  // nivel de DIR para acercarse al switch
 
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch

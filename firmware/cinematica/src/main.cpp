@@ -38,6 +38,9 @@ const int dedosAgarre = 8;
 const int velocidadLenta = 100;  // pasos por segundo
 const int velocidadRapida = 400;
 
+// Ultimo acercamiento al switch. La cadera va a tirones si es muy lenta
+const int velocidadCero[3] = {250, 100, 100};
+
 Servo muneca;
 Servo dedos;
 long posicion[3];  // pasos desde el switch
@@ -103,7 +106,7 @@ bool alejar(int i) {
 bool ceroDe(int i) {
   if (!tocaSwitch(i) && !acercar(i, recorrido[i], velocidadRapida)) return false;
   if (!alejar(i)) return false;
-  if (!acercar(i, 70, velocidadLenta)) return false;
+  if (!acercar(i, 70, velocidadCero[i])) return false;
   posicion[i] = 0;
   return true;
 }

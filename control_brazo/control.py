@@ -18,8 +18,9 @@ archivoFichas = Path(__file__).with_name("fichas.json")
 cantidadFichas = 7
 alturaSegura = 40  # mm por encima de la ficha al llegar
 
-nombresCoordenadas = ["X", "Y", "Z", "Giro"]
-incrementos = ["0.5", "1", "2", "5", "10", "20"]
+nombresCoordenadas = ["X", "Y", "Z"]
+incrementos = ["0.5", "1", "2", "5", "10", "20"]  # mm
+incrementosMuneca = ["1", "5", "10", "15", "45", "90"]  # grados enteros, por ser un servo
 
 
 class ErrorBrazo(Exception):
@@ -142,6 +143,7 @@ class Ventana(tk.Tk):
         self.estado = tk.StringVar(value="Elige el puerto y conecta.")
         self.coordenadas = tk.StringVar()
         self.incremento = tk.StringVar(value="5")
+        self.incrementoMuneca = tk.StringVar(value="5")
 
         self.crearConexion()
         self.crearPosicion()
@@ -175,46 +177,54 @@ class Ventana(tk.Tk):
     def crearMovimientos(self):
         marco = ttk.LabelFrame(self, text="Mover", padding=8)
         marco.grid(row=2, column=0, sticky="n", padx=8, pady=8)
-        self.crearIncremento(marco).pack(anchor="w")
+        pasos = self.crearIncremento(marco, "Paso (mm)", incrementos, self.incremento)
+        pasos.pack(anchor="w")
+        ttk.Entry(pasos, textvariable=self.incremento, width=6).pack(side="left", padx=(6, 0))
 
         flechas = ttk.Frame(marco)
         flechas.pack(pady=10)
         self.crearCruceta(flechas).pack(side="left")
         self.crearColumna(flechas, "Z", 2, "▲\nZ+", "▼\nZ−").pack(side="left", padx=(20, 0))
-        self.crearColumna(flechas, "Giro", 3, "↻\nG+", "↺\nG−").pack(side="left", padx=(12, 0))
+
+        muneca = ttk.LabelFrame(marco, text="Muñeca", padding=8)
+        muneca.pack(fill="x", pady=(0, 8))
+        self.crearIncremento(muneca, "Paso (grados)", incrementosMuneca, self.incrementoMuneca).pack(anchor="w")
+        giros = ttk.Frame(muneca)
+        giros.pack(pady=(8, 0))
+        self.crearFlecha(giros, "↺\nG−", lambda: self.girar(-1)).pack(side="left", padx=2)
+        self.crearFlecha(giros, "↻\nG+", lambda: self.girar(1)).pack(side="left", padx=2)
 
         self.crearFila(marco, "Home", ("Hacer home", "cero"), ("Volver al home", "inicio"))
         self.crearFila(marco, "Motores", ("Poner duros", "activar"), ("Soltar", "soltar"))
         self.crearFila(marco, "Dedos", ("Abrir", "abrir"), ("Cerrar", "cerrar"), ("Agarrar", "agarrar"))
 
-    def crearIncremento(self, padre):
+    def crearIncremento(self, padre, texto, valores, variable):
         marco = ttk.Frame(padre)
-        ttk.Label(marco, text="Paso (mm o grados)").pack(side="left", padx=(0, 6))
-        for valor in incrementos:
-            tk.Radiobutton(marco, text=valor, value=valor, variable=self.incremento, indicatoron=False,
+        ttk.Label(marco, text=texto, width=14).pack(side="left", padx=(0, 6))
+        for valor in valores:
+            tk.Radiobutton(marco, text=valor, value=valor, variable=variable, indicatoron=False,
                            width=4, selectcolor="#90caf9").pack(side="left")
-        ttk.Entry(marco, textvariable=self.incremento, width=6).pack(side="left", padx=(6, 0))
         return marco
 
-    def crearFlecha(self, padre, texto, i, signo):
+    def crearFlecha(self, padre, texto, accion):
         return tk.Button(padre, text=texto, width=5, height=2, bg="#e3f2fd", activebackground="#90caf9",
-                         font=("Segoe UI", 12, "bold"), command=lambda: self.mover(i, signo))
+                         font=("Segoe UI", 12, "bold"), command=accion)
 
     def crearCruceta(self, padre):
         """X y Y como se ven desde arriba, con el brazo en home apuntando a la derecha."""
         marco = ttk.Frame(padre)
-        self.crearFlecha(marco, "▲\nY+", 1, 1).grid(row=0, column=1, padx=2, pady=2)
-        self.crearFlecha(marco, "◀\nX−", 0, -1).grid(row=1, column=0, padx=2, pady=2)
+        self.crearFlecha(marco, "▲\nY+", lambda: self.mover(1, 1)).grid(row=0, column=1, padx=2, pady=2)
+        self.crearFlecha(marco, "◀\nX−", lambda: self.mover(0, -1)).grid(row=1, column=0, padx=2, pady=2)
         ttk.Label(marco, text="XY", font=("Segoe UI", 12, "bold")).grid(row=1, column=1)
-        self.crearFlecha(marco, "▶\nX+", 0, 1).grid(row=1, column=2, padx=2, pady=2)
-        self.crearFlecha(marco, "▼\nY−", 1, -1).grid(row=2, column=1, padx=2, pady=2)
+        self.crearFlecha(marco, "▶\nX+", lambda: self.mover(0, 1)).grid(row=1, column=2, padx=2, pady=2)
+        self.crearFlecha(marco, "▼\nY−", lambda: self.mover(1, -1)).grid(row=2, column=1, padx=2, pady=2)
         return marco
 
     def crearColumna(self, padre, nombre, i, mas, menos):
         marco = ttk.Frame(padre)
-        self.crearFlecha(marco, mas, i, 1).pack(pady=2)
+        self.crearFlecha(marco, mas, lambda: self.mover(i, 1)).pack(pady=2)
         ttk.Label(marco, text=nombre, font=("Segoe UI", 12, "bold")).pack(pady=16)
-        self.crearFlecha(marco, menos, i, -1).pack(pady=2)
+        self.crearFlecha(marco, menos, lambda: self.mover(i, -1)).pack(pady=2)
         return marco
 
     def crearFila(self, padre, nombre, *botones):
@@ -308,13 +318,24 @@ class Ventana(tk.Tk):
         destino[i] += signo * incremento
 
         def accion():
-            if nombresCoordenadas[i] == "Giro":
-                self.brazo.girar(destino[3])
-            else:
-                self.brazo.ir(*destino[:3])
+            self.brazo.ir(*destino[:3])
             return destino
 
         self.hacer(f"Mover {nombresCoordenadas[i]}", accion)
+
+    def girar(self, signo):
+        if not self.punto:
+            self.estado.set("Primero haz home.")
+            return
+        x, y, z, giro = self.objetivo
+        # La muñeca solo puede girar de 0 a 90 grados
+        giro = min(max(giro + signo * int(self.incrementoMuneca.get()), 0), 90)
+
+        def accion():
+            self.brazo.girar(giro)
+            return [x, y, z, giro]
+
+        self.hacer("Girar muñeca", accion)
 
     def comando(self, nombre, comando):
         if self.trabajo:

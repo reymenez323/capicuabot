@@ -72,7 +72,7 @@ Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su
 
 ## Registrar las 7 fichas
 
-[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y`, `z` y el giro con un incremento, ver las coordenadas y guardar la posición de cada ficha. *Ir* también gira la muñeca al ángulo guardado, cuando ya está encima de la ficha. Las guarda en `control_brazo/fichas.json`:
+[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y` y `z` con un incremento en milímetros y la muñeca con otro en grados, ver las coordenadas y guardar la posición de cada ficha. *Ir* también gira la muñeca al ángulo guardado, cuando ya está encima de la ficha. Las guarda en `control_brazo/fichas.json`:
 
 ```json
 {"1": {"ficha": "6-4", "x": 180.0, "y": 30.0, "z": 5.0, "giro": 0.0}}

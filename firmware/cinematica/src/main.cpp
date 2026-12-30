@@ -99,10 +99,10 @@ bool alejar(int i) {
   return true;
 }
 
-// Toca el switch rapido, se aleja y lo toca otra vez lento
+// Llega al switch, retrocede y vuelve lento hasta tocarlo.
+// Si ya empieza sobre el switch, solo retrocede y vuelve lento
 bool ceroDe(int i) {
-  if (tocaSwitch(i) && !alejar(i)) return false;
-  if (!acercar(i, recorrido[i], velocidadRapida)) return false;
+  if (!tocaSwitch(i) && !acercar(i, recorrido[i], velocidadRapida)) return false;
   if (!alejar(i)) return false;
   if (!acercar(i, 70, velocidadLenta)) return false;
   posicion[i] = 0;

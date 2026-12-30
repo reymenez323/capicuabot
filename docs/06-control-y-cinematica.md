@@ -7,7 +7,7 @@
 | Cadera | Giro de la base sobre el eje vertical | 4:1 | 800 |
 | Hombro | Cabeceo | 20:1 | 4000 |
 | Codo | Cabeceo | 5:1 | 1000 |
-| Muñeca | Giro de la ficha (servo, 90° de recorrido) | 1:1 | — |
+| Muñeca | Giro de la ficha (servo, 180° de recorrido) | 1:1 | — |
 
 Los pasos por vuelta se multiplican por el micropaso configurado en cada driver (se recomienda 1/8 o más). Medidas: altura del hombro = 9.737 cm, eslabón 1 = 15 cm, eslabón 2 = 9 cm, de la muñeca a la punta de los dedos = 14.544 cm.
 
@@ -38,7 +38,7 @@ Antes del primer homing hay que verificar el switch y el sentido de giro de cada
 | Muñeca | 0° y 90° |
 | Dedos | 0 = cerrado al máximo; se controla el ángulo de apertura. Se calibran cerrado, abierto y agarre (con una ficha) |
 
-Valores medidos (27 dic 2026), en ángulo del servo. Muñeca: 0° = 10, 90° = 105. Dedos: cerrado = 0, abierto = 25, agarre = 8. También están como respaldo en el código. Si se cambia un servo o se desmonta su brazo, hay que medirlos otra vez.
+Valores medidos (27 dic 2026), en ángulo del servo. Muñeca: 0° = 10, 90° = 105 (en `cinematica` están como pulsos: 647 y 1627 µs; 180° = 2606 µs es calculado, falta comprobarlo). Dedos: cerrado = 0, abierto = 25, agarre = 8. También están como respaldo en el código. Si se cambia un servo o se desmonta su brazo, hay que medirlos otra vez.
 
 Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico muneca` o `fisico dedos`).
 
@@ -115,7 +115,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 90° en sentido horario; ningún otro comando la gira. La excepción es el primer `cero` después de encender el Arduino, que la pone en 0°. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 180° en sentido horario, en grados enteros; ningún otro comando la gira. La excepción es el primer `cero` después de encender el Arduino, que la pone en 0°. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

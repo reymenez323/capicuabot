@@ -92,7 +92,7 @@ class Brazo:
         self.enviar(f"{x:.2f} {y:.2f} {z:.2f}")
 
     def girar(self, grados):
-        self.enviar(f"girar {grados:.2f}")
+        self.enviar(f"girar {grados:.0f}")
 
     def irAFicha(self, ficha):
         """Sube, se pone encima de la ficha, gira la muñeca, abre los dedos y baja."""
@@ -328,8 +328,8 @@ class Ventana(tk.Tk):
             self.estado.set("Primero haz home.")
             return
         x, y, z, giro = self.objetivo
-        # La muñeca solo puede girar de 0 a 90 grados
-        giro = min(max(giro + signo * int(self.incrementoMuneca.get()), 0), 90)
+        # La muñeca solo puede girar de 0 a 180 grados
+        giro = min(max(giro + signo * int(self.incrementoMuneca.get()), 0), 180)
 
         def accion():
             self.brazo.girar(giro)

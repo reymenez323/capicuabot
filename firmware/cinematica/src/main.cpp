@@ -29,8 +29,9 @@ const int sentido[3] = {1, 1, -1};       // -1 si el angulo baja al alejarse del
 const int busqueda[3] = {180, 120, 96};  // grados maximos que gira buscando el switch
 
 // ----- Servos -----
-const int muneca0 = 10;    // la ficha queda en la direccion del brazo
-const int muneca90 = 105;  // girada 90 grados en sentido horario
+// La muneca va por pulsos, en microsegundos, porque write() no alcanza los 180 grados
+const int pulsoMuneca0 = 647;     // la ficha queda en la direccion del brazo
+const int pulsoMuneca180 = 2606;  // calculado con la medida de 90 grados, que fue 1627
 const int dedosCerrados = 0;
 const int dedosAbiertos = 25;
 const int dedosAgarre = 8;
@@ -44,7 +45,8 @@ const int retroceso[3] = {15, 5, 5};  // grados que se aleja despues de soltar e
 
 Servo muneca;
 Servo dedos;
-long posicion[3];  // pasos desde el switch
+long posicion[3];    // pasos desde el switch
+int giroMuneca = 0;  // grados
 bool ceroHecho = false;
 
 // La letra p detiene el movimiento
@@ -136,8 +138,8 @@ void hacerCero() {
   }
 
   if (!muneca.attached()) {
-    muneca.write(muneca0);
-    muneca.attach(44);
+    muneca.writeMicroseconds(pulsoMuneca0);
+    muneca.attach(44, 544, 2650);
   }
   Serial.println("LISTO");
 }
@@ -234,18 +236,26 @@ void irAlPunto(float x, float y, float z) {
   Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
 }
 
-// De 0 (en la direccion del brazo) a 90 grados en sentido horario
-void girarMuneca(float grados) {
+// De 0 (en la direccion del brazo) a 180 grados en sentido horario
+void girarMuneca(int grados) {
   if (!muneca.attached()) {
     Serial.println("ERROR: falta hacer cero");
     return;
   }
-  if (grados < 0 || grados > 90) {
-    Serial.println("ERROR: la muneca solo gira de 0 a 90");
+  if (grados < 0 || grados > 180) {
+    Serial.println("ERROR: la muneca solo gira de 0 a 180");
     return;
   }
-  int destino = round(muneca0 + grados * (muneca90 - muneca0) / 90);
-  Serial.println(moverServo(muneca, destino) ? "LISTO" : "ERROR: detenido");
+  while (giroMuneca != grados) {
+    if (parar()) {
+      Serial.println("ERROR: detenido");
+      return;
+    }
+    giroMuneca += (grados > giroMuneca) ? 1 : -1;
+    muneca.writeMicroseconds(map(giroMuneca, 0, 180, pulsoMuneca0, pulsoMuneca180));
+    delay(15);
+  }
+  Serial.println("LISTO");
 }
 
 // Regresa al cero del robot sin volver a buscar los switches
@@ -278,9 +288,8 @@ void mostrarPosicion() {
   float x = r * cos(radians(q[0]));
   float y = r * sin(radians(q[0]));
   float z = alturaHombro - eslabon1 * sin(hombro) - eslabon2 * sin(codo) - largoGripper;
-  float giro = (muneca.read() - muneca0) * 90.0 / (muneca90 - muneca0);
 
-  Serial.println(String(x) + " " + String(y) + " " + String(z) + " " + String(giro));
+  Serial.println(String(x) + " " + String(y) + " " + String(z) + " " + String(giroMuneca));
   Serial.println("LISTO");
 }
 
@@ -334,7 +343,7 @@ void loop() {
     soltarMotores();
     Serial.println("LISTO");
   } else if (linea.startsWith("girar ") && leerNumeros(linea.substring(6), n, 1)) {
-    girarMuneca(n[0]);
+    girarMuneca(round(n[0]));
   } else if (leerNumeros(linea, n, 3)) {
     irAlPunto(n[0], n[1], n[2]);
   } else if (linea != "parar") {

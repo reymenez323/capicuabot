@@ -269,7 +269,7 @@ void mostrarPosicion() {
   float z = L1 - L2 * sin(hombro) - L3 * sin(codo) - GRIPPER;
   float giro = q[0] + q4;
 
-  Serial.println(String(x, 1) + " " + String(y, 1) + " " + String(z, 1) + " " + String(giro, 1));
+  Serial.println(String(x) + " " + String(y) + " " + String(z) + " " + String(giro));
   Serial.println("LISTO");
 }
 
@@ -323,9 +323,7 @@ void loop() {
     for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], HIGH);
     ceroHecho = false;
     Serial.println("LISTO");
-  } else if (linea == "parar") {
-    Serial.println("LISTO");
-  } else {
+  } else if (linea != "parar") {
     leerPunto(linea);
   }
 }

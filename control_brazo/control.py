@@ -1,0 +1,372 @@
+"""Mueve el brazo a mano y guarda dónde está cada una de las 7 fichas.
+
+    pip install pyserial
+    python control.py
+"""
+import json
+import re
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+import serial
+from serial.tools import list_ports
+
+ARCHIVO = Path(__file__).with_name("fichas.json")
+CANTIDAD_FICHAS = 7
+ALTURA_SEGURA = 40  # mm por encima de la ficha al llegar
+
+COORDENADAS = ["X", "Y", "Z", "Giro muñeca"]
+
+
+class ErrorBrazo(Exception):
+    pass
+
+
+class Brazo:
+    """Envía comandos al Arduino y espera su respuesta."""
+
+    def __init__(self):
+        self.puerto = None
+        self.parado = False
+        self.candado = threading.Lock()
+
+    def conectar(self, nombre):
+        self.desconectar()
+        puerto = serial.Serial(baudrate=115200, timeout=0.5, write_timeout=2)
+        puerto.port = nombre
+        puerto.dtr = False  # para que el Arduino no se reinicie al conectar
+        puerto.rts = False
+        puerto.open()
+        self.puerto = puerto
+        time.sleep(2.5)
+        try:
+            self.enviar("donde", espera=5)
+        except ErrorBrazo as error:
+            if "cero" not in str(error):  # es normal que todavía falte el home
+                self.desconectar()
+                raise
+
+    def desconectar(self):
+        if self.puerto:
+            self.puerto.close()
+        self.puerto = None
+
+    def enviar(self, comando, espera=180):
+        """Devuelve las líneas que respondió el Arduino antes de LISTO."""
+        if not self.puerto:
+            raise ErrorBrazo("no hay conexión con el Arduino")
+        with self.candado:
+            if self.parado:
+                raise ErrorBrazo("detenido")
+            self.puerto.reset_input_buffer()
+            self.puerto.write(f"{comando}\n".encode())
+
+        lineas = []
+        limite = time.time() + espera
+        while time.time() < limite:
+            linea = self.puerto.readline().decode(errors="replace").strip()
+            if linea == "LISTO":
+                return lineas
+            if linea.startswith("ERROR"):
+                raise ErrorBrazo(linea.removeprefix("ERROR:").strip())
+            if linea:
+                lineas.append(linea)
+        raise ErrorBrazo("el Arduino no respondió")
+
+    def parar(self):
+        with self.candado:
+            self.parado = True
+            if self.puerto:
+                self.puerto.write(b"parar\n")
+
+    def posicion(self):
+        """Devuelve [x, y, z, giro] según los pasos que contó el Arduino."""
+        return [float(n) for n in self.enviar("donde", espera=5)[-1].split()]
+
+    def ir(self, punto):
+        x, y, z, giro = punto
+        self.enviar(f"{x:.2f} {y:.2f} {z:.2f} {giro:.2f}")
+        return punto
+
+    def ir_a_ficha(self, ficha):
+        """Sube, se pone encima de la ficha, abre los dedos y baja."""
+        x, y, z, giro = (ficha[k] for k in ("x", "y", "z", "giro"))
+        arriba = z + ALTURA_SEGURA
+        actual = self.posicion()
+        if actual[2] < arriba:
+            self.ir([actual[0], actual[1], arriba, actual[3]])
+        self.ir([x, y, arriba, giro])
+        self.enviar("abrir")
+        return self.ir([x, y, z, giro])
+
+
+def leer_fichas():
+    if ARCHIVO.exists():
+        return json.loads(ARCHIVO.read_text(encoding="utf-8"))
+    return {}
+
+
+def guardar_fichas(fichas):
+    ARCHIVO.write_text(json.dumps(fichas, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def leer_valor(texto):
+    """Convierte '64' o '6-4' en '6-4'. Vacío si todavía no se sabe la ficha."""
+    texto = texto.strip()
+    if not texto:
+        return ""
+    if not re.fullmatch(r"[0-6]\s*-?\s*[0-6]", texto):
+        raise ValueError("Escribe la ficha como 6-4, con números del 0 al 6.")
+    a, b = sorted((texto[0], texto[-1]), reverse=True)
+    return f"{a}-{b}"
+
+
+class Ventana(tk.Tk):
+    def __init__(self, brazo):
+        super().__init__()
+        self.title("Control del brazo")
+        self.resizable(False, False)
+        self.brazo = brazo
+        self.fichas = leer_fichas()
+        self.punto = None  # donde está el brazo, None si falta el home
+        self.objetivo = None  # el último punto pedido, sin redondeos del motor
+        self.trabajo = None
+
+        self.estado = tk.StringVar(value="Elige el puerto y conecta.")
+        self.coordenadas = tk.StringVar()
+        self.incremento = tk.StringVar(value="5")
+
+        self.crear_conexion()
+        self.crear_posicion()
+        self.crear_movimientos()
+        self.crear_fichas()
+        ttk.Label(self, textvariable=self.estado, padding=8, wraplength=640).grid(
+            row=4, column=0, columnspan=2, sticky="w")
+
+        self.mostrar_posicion()
+        self.mostrar_fichas()
+        self.protocol("WM_DELETE_WINDOW", self.cerrar)
+
+    # --- Partes de la ventana
+
+    def crear_conexion(self):
+        marco = ttk.Frame(self, padding=8)
+        marco.grid(row=0, column=0, columnspan=2, sticky="ew")
+        self.puertos = ttk.Combobox(marco, width=12)
+        self.puertos.pack(side="left")
+        self.buscar_puertos()
+        ttk.Button(marco, text="Buscar", command=self.buscar_puertos).pack(side="left", padx=4)
+        ttk.Button(marco, text="Conectar", command=self.conectar).pack(side="left")
+        tk.Button(marco, text="PARAR", bg="#c62828", fg="white", width=14,
+                  font=("Segoe UI", 12, "bold"), command=self.brazo.parar).pack(side="right")
+
+    def crear_posicion(self):
+        marco = ttk.LabelFrame(self, text="Posición", padding=8)
+        marco.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8)
+        ttk.Label(marco, textvariable=self.coordenadas, font=("Consolas", 16)).pack(anchor="w")
+
+    def crear_movimientos(self):
+        marco = ttk.LabelFrame(self, text="Mover", padding=8)
+        marco.grid(row=2, column=0, sticky="n", padx=8, pady=8)
+
+        ttk.Label(marco, text="Incremento (mm o grados)").grid(row=0, column=0, columnspan=2, sticky="w")
+        ttk.Combobox(marco, textvariable=self.incremento, width=6,
+                     values=["0.5", "1", "2", "5", "10", "20"]).grid(row=0, column=2, pady=(0, 6))
+
+        for i, nombre in enumerate(COORDENADAS):
+            ttk.Label(marco, text=nombre).grid(row=i + 1, column=0, sticky="w")
+            ttk.Button(marco, text="−", width=15,
+                       command=lambda i=i: self.mover(i, -1)).grid(row=i + 1, column=1, padx=2, pady=2)
+            ttk.Button(marco, text="+", width=15,
+                       command=lambda i=i: self.mover(i, 1)).grid(row=i + 1, column=2, padx=2, pady=2)
+
+        ttk.Separator(marco).grid(row=5, column=0, columnspan=3, sticky="ew", pady=6)
+        botones = [("Hacer home", "cero"), ("Volver al home", "inicio"),
+                   ("Abrir", "abrir"), ("Cerrar", "cerrar"), ("Agarrar", "agarrar")]
+        for i, (texto, comando) in enumerate(botones):
+            ttk.Button(marco, text=texto, width=15,
+                       command=lambda t=texto, c=comando: self.comando(t, c)
+                       ).grid(row=6 + i // 2, column=1 + i % 2, padx=2, pady=2)
+
+    def crear_fichas(self):
+        marco = ttk.LabelFrame(self, text="Fichas", padding=8)
+        marco.grid(row=2, column=1, sticky="n", padx=(0, 8), pady=8)
+        for columna, texto in enumerate(("", "Ficha", "x, y, z, giro")):
+            ttk.Label(marco, text=texto).grid(row=0, column=columna, sticky="w", padx=4)
+
+        self.valores = {}
+        self.guardados = {}
+        for n in range(1, CANTIDAD_FICHAS + 1):
+            clave = str(n)
+            self.valores[clave] = tk.StringVar()
+            self.guardados[clave] = tk.StringVar()
+            ttk.Label(marco, text=clave).grid(row=n, column=0)
+            entrada = ttk.Entry(marco, textvariable=self.valores[clave], width=6)
+            entrada.grid(row=n, column=1, padx=4)
+            entrada.bind("<Return>", lambda _, c=clave: self.cambiar_valor(c))
+            ttk.Label(marco, textvariable=self.guardados[clave], width=30).grid(row=n, column=2, padx=4)
+            ttk.Button(marco, text="Guardar", command=lambda c=clave: self.guardar(c)).grid(row=n, column=3, pady=2)
+            ttk.Button(marco, text="Ir", width=5, command=lambda c=clave: self.ir_a_ficha(c)).grid(row=n, column=4)
+
+        ttk.Label(marco, text="Guardar anota la posición actual del brazo.\n"
+                              "Para cambiar solo la ficha, escríbela y pulsa Enter.").grid(
+            row=CANTIDAD_FICHAS + 1, column=0, columnspan=5, sticky="w", pady=(6, 0))
+
+    # --- Movimiento. Se hace en otro hilo para que PARAR siempre responda
+
+    def hacer(self, nombre, accion):
+        if self.trabajo:
+            return
+        self.estado.set(f"{nombre}...")
+        self.brazo.parado = False
+        resultado = {}
+
+        def trabajar():
+            try:
+                resultado["objetivo"] = accion()
+                resultado["texto"] = f"{nombre}: listo."
+            except (ErrorBrazo, serial.SerialException) as error:
+                resultado["texto"] = f"{nombre}: {error}."
+            try:
+                self.brazo.parado = False
+                resultado["punto"] = self.brazo.posicion()
+            except (ErrorBrazo, serial.SerialException, ValueError, IndexError):
+                pass  # sin home no hay posición
+
+        self.trabajo = threading.Thread(target=trabajar, daemon=True)
+        self.trabajo.start()
+        self.after(50, self.revisar, resultado)
+
+    def revisar(self, resultado):
+        if self.trabajo.is_alive():
+            self.after(50, self.revisar, resultado)
+            return
+        self.trabajo = None
+        self.punto = resultado.get("punto")
+        self.objetivo = resultado.get("objetivo")
+        if self.punto and not self.objetivo:
+            x, y, z, giro = self.punto
+            self.objetivo = [x, y, max(z, 0), giro]
+        self.estado.set(resultado["texto"])
+        self.mostrar_posicion()
+
+    def leer_incremento(self):
+        try:
+            valor = float(self.incremento.get().replace(",", "."))
+        except ValueError:
+            valor = 0
+        if not 0 < valor <= 90:
+            self.estado.set("El incremento debe ser un número entre 0 y 90.")
+            return None
+        return valor
+
+    def mover(self, i, signo):
+        incremento = self.leer_incremento()
+        if not incremento:
+            return
+        if not self.punto:
+            self.estado.set("Primero haz home.")
+            return
+        destino = self.objetivo[:]
+        destino[i] += signo * incremento
+        self.hacer(f"Mover {COORDENADAS[i]}", lambda: self.brazo.ir(destino))
+
+    def comando(self, nombre, comando):
+        # Los dedos no cambian el punto; el home sí
+        objetivo = None if comando in ("cero", "inicio") else self.objetivo
+
+        def accion():
+            self.brazo.enviar(comando)
+            return objetivo
+
+        self.hacer(nombre, accion)
+
+    # --- Fichas
+
+    def valor_de(self, clave):
+        """Lee la ficha escrita. Devuelve None si no es válida."""
+        try:
+            valor = leer_valor(self.valores[clave].get())
+        except ValueError as error:
+            self.estado.set(str(error))
+            return None
+        for otra, ficha in self.fichas.items():
+            if valor and otra != clave and ficha["ficha"] == valor:
+                self.estado.set(f"La ficha {valor} ya está en la posición {otra}.")
+                return None
+        return valor
+
+    def guardar(self, clave):
+        if self.trabajo:
+            return
+        if not self.punto:
+            self.estado.set("Primero haz home y lleva los dedos a la ficha.")
+            return
+        valor = self.valor_de(clave)
+        if valor is None:
+            return
+        if clave in self.fichas and not messagebox.askyesno(
+                "Reemplazar", f"La posición {clave} ya está guardada. ¿Reemplazarla?"):
+            return
+        x, y, z, giro = self.objetivo
+        self.fichas[clave] = {"ficha": valor, "x": x, "y": y, "z": z, "giro": giro}
+        self.anotar(clave)
+
+    def cambiar_valor(self, clave):
+        valor = self.valor_de(clave)
+        if valor is None:
+            return
+        if clave not in self.fichas:
+            self.estado.set(f"Primero guarda la posición {clave}.")
+            return
+        self.fichas[clave]["ficha"] = valor
+        self.anotar(clave)
+
+    def anotar(self, clave):
+        guardar_fichas(self.fichas)
+        self.mostrar_fichas()
+        self.estado.set(f"Posición {clave} guardada en {ARCHIVO.name}.")
+
+    def ir_a_ficha(self, clave):
+        if clave not in self.fichas:
+            self.estado.set(f"La posición {clave} todavía no está guardada.")
+            return
+        ficha = self.fichas[clave]
+        self.hacer(f"Ir a la posición {clave}", lambda: self.brazo.ir_a_ficha(ficha))
+
+    # --- Lo que se ve
+
+    def mostrar_posicion(self):
+        if self.punto:
+            x, y, z, giro = self.punto
+            self.coordenadas.set(f"x {x:7.2f}   y {y:7.2f}   z {z:7.2f}   giro {giro:6.2f}")
+        else:
+            self.coordenadas.set("Sin posición: falta hacer home")
+
+    def mostrar_fichas(self):
+        for clave, ficha in self.fichas.items():
+            self.valores[clave].set(ficha["ficha"])
+            self.guardados[clave].set("{x:.1f}, {y:.1f}, {z:.1f}, {giro:.1f}".format(**ficha))
+
+    def buscar_puertos(self):
+        nombres = [p.device for p in list_ports.comports()]
+        self.puertos["values"] = nombres
+        if nombres and self.puertos.get() not in nombres:
+            self.puertos.set(nombres[0])
+
+    def conectar(self):
+        nombre = self.puertos.get()
+        if nombre:
+            self.hacer(f"Conectar a {nombre}", lambda: self.brazo.conectar(nombre))
+
+    def cerrar(self):
+        if self.trabajo:
+            self.brazo.parar()
+        self.destroy()
+
+
+if __name__ == "__main__":
+    Ventana(Brazo()).mainloop()

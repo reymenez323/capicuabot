@@ -71,6 +71,14 @@ El cero de los switches no es el cero de las coordenadas. `ANGULO_EN_SWITCH` gua
 
 Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 
+## Registrar las 7 fichas
+
+[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y`, `z` y el giro con un incremento, ver las coordenadas y guardar la posición de cada ficha. Las guarda en `control_brazo/fichas.json`:
+
+```json
+{"1": {"ficha": "6-4", "x": 180.0, "y": 30.0, "z": 5.0, "giro": 0.0}}
+```
+
 ## Secuencia de pick & place
 
 1. Ir sobre la ficha, a la altura segura, con el gripper abierto.
@@ -106,7 +114,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

@@ -68,7 +68,7 @@ q2 = atan2(L1 - Pz, √(Px² + Py²)) - atan2(L3·sen(q3), L2 + L3·cos(q3))
 
 El cero de los switches no es el cero de las coordenadas. `anguloEnSwitch` guarda el ángulo de las ecuaciones que tiene cada eje al tocar su switch. El origen de las coordenadas está sobre el eje de la cadera, a la altura desde donde se midió `L1`. En home el brazo apunta hacia `Y+` y, al alejarse del switch, la cadera gira hacia `X-`.
 
-Antes de moverse solo comprueba que el brazo llegue. No hay límites por eje ni de altura: un punto puede llevar un eje más allá de su switch o los dedos contra la mesa. Los motores terminan juntos, pero la punta no va en línea recta.
+Antes de moverse solo comprueba que el brazo llegue. El hombro y el codo se detienen si van hacia su switch y ya lo están tocando. No hay más límites: un punto puede llevar la cadera más allá de su switch o los dedos contra la mesa. Los motores terminan juntos, pero la punta no va en línea recta.
 
 ## Registrar las 7 fichas
 

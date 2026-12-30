@@ -191,8 +191,10 @@ float normalizar(float grados) {
   return grados;
 }
 
-// Los tres motores arrancan y terminan juntos
-bool moverMotores(long destino[3]) {
+// Los tres motores arrancan y terminan juntos.
+// El hombro y el codo no siguen hacia su switch si ya lo estan tocando:
+// se detiene todo, o solo ese eje si esta regresando al home
+bool moverMotores(long destino[3], bool regresando) {
   long pasos[3];
   long cuenta[3] = {0, 0, 0};
   bool haciaSwitch[3];
@@ -210,6 +212,13 @@ bool moverMotores(long destino[3]) {
       cuenta[i] += pasos[i];
       if (cuenta[i] >= total) {
         cuenta[i] -= total;
+        if (i != 0 && haciaSwitch[i] && tocaSwitch(i)) {
+          bool faltaPoco = posicion[i] - destino[i] <= gradosAPasos(i, 1);
+          if (!regresando && !faltaPoco) return false;
+          pasos[i] = 0;
+          cuenta[i] = 0;
+          continue;
+        }
         darPaso(i, haciaSwitch[i]);
       }
     }
@@ -229,7 +238,13 @@ void irAAngulos(float q[3]) {
   for (int i = 0; i < 3; i++) {
     destino[i] = gradosAPasos(i, (q[i] - anguloEnSwitch[i]) * sentido[i]);
   }
-  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
+  if (moverMotores(destino, false)) {
+    Serial.println("LISTO");
+  } else if (parar()) {
+    Serial.println("ERROR: detenido");
+  } else {
+    Serial.println("ERROR: el hombro o el codo ya toca su switch");
+  }
 }
 
 void irAlPunto(float x, float y, float z) {
@@ -280,7 +295,7 @@ void irAlInicio() {
   }
   long destino[3];
   for (int i = 0; i < 3; i++) destino[i] = gradosAPasos(i, retroceso[i]);
-  bool llego = moverMotores(destino) && tocarLento(1) && tocarLento(2) && tocarLento(0) && moverMuneca(0);
+  bool llego = moverMotores(destino, true) && tocarLento(1) && tocarLento(2) && tocarLento(0) && moverMuneca(0);
   Serial.println(llego ? "LISTO" : "ERROR: no se completo el regreso");
 }
 

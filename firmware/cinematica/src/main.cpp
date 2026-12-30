@@ -104,14 +104,19 @@ bool alejar(int i) {
   return true;
 }
 
+// Llega lento al switch y se queda tocandolo. Ahi es el cero del eje
+bool tocarLento(int i) {
+  if (tocaSwitch(i) && !alejar(i)) return false;
+  if (!acercar(i, 70, velocidadCero[i])) return false;
+  posicion[i] = 0;
+  return true;
+}
+
 // Llega al switch, retrocede y vuelve lento hasta tocarlo.
 // Si ya empieza sobre el switch, solo retrocede y vuelve lento
 bool ceroDe(int i) {
   if (!tocaSwitch(i) && !acercar(i, busqueda[i], velocidadRapida)) return false;
-  if (!alejar(i)) return false;
-  if (!acercar(i, 70, velocidadCero[i])) return false;
-  posicion[i] = 0;
-  return true;
+  return alejar(i) && tocarLento(i);
 }
 
 // Los motores activados quedan duros aunque no se muevan
@@ -266,15 +271,17 @@ void girarMuneca(int grados) {
   Serial.println(moverMuneca(grados) ? "LISTO" : "ERROR: detenido");
 }
 
-// Regresa al cero del robot sin volver a buscar los switches
+// Regresa rapido hasta cerca de los switches y termina tocandolos lento.
+// Asi llega bien aunque algun motor haya perdido pasos
 void irAlInicio() {
   if (!ceroHecho) {
     Serial.println("ERROR: falta hacer cero");
     return;
   }
-  long destino[3] = {0, 0, 0};
-  bool llego = moverMotores(destino) && moverMuneca(0);
-  Serial.println(llego ? "LISTO" : "ERROR: detenido");
+  long destino[3];
+  for (int i = 0; i < 3; i++) destino[i] = gradosAPasos(i, retroceso[i]);
+  bool llego = moverMotores(destino) && tocarLento(1) && tocarLento(2) && tocarLento(0) && moverMuneca(0);
+  Serial.println(llego ? "LISTO" : "ERROR: no se completo el regreso");
 }
 
 // Angulos actuales segun los pasos dados

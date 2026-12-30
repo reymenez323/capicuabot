@@ -38,8 +38,8 @@ const int dedosAgarre = 8;
 const int velocidadLenta = 100;  // pasos por segundo
 const int velocidadRapida = 400;
 
-// Ultimo acercamiento al switch. La cadera va a tirones si es muy lenta
-const int velocidadCero[3] = {250, 100, 100};
+// Ultimo acercamiento al switch, en pasos por segundo
+const int velocidadCero[3] = {100, 100, 100};
 const int retroceso[3] = {15, 5, 5};  // grados que se aleja despues de soltar el switch
 
 Servo muneca;

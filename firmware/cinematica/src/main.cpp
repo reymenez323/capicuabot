@@ -25,7 +25,7 @@ const int nivelHaciaSwitch[3] = {HIGH, HIGH, HIGH};  // nivel de DIR para acerca
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch
 const float anguloEnSwitch[3] = {0, -94, 96};
-const int sentido[3] = {1, 1, -1};       // -1 si el angulo baja al alejarse del switch
+const int sentido[3] = {-1, 1, -1};      // -1 si el angulo baja al alejarse del switch
 const int recorrido[3] = {90, 120, 96};  // grados que puede girar desde el switch
 
 // ----- Servos -----

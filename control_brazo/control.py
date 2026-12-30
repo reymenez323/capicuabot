@@ -293,8 +293,7 @@ class Ventana(tk.Tk):
         self.punto = resultado.get("punto")
         self.objetivo = resultado.get("objetivo")
         if self.punto and not self.objetivo:
-            x, y, z, giro = self.punto
-            self.objetivo = [x, y, max(z, 0), giro]
+            self.objetivo = self.punto[:]
         self.estado.set(resultado["texto"])
         self.mostrarPosicion()
 

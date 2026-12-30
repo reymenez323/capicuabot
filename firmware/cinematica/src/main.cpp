@@ -25,8 +25,8 @@ const int nivelHaciaSwitch[3] = {HIGH, HIGH, HIGH};  // nivel de DIR para acerca
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch
 const float anguloEnSwitch[3] = {90, -94, 96};
-const int sentido[3] = {-1, 1, -1};      // -1 si el angulo baja al alejarse del switch
-const int recorrido[3] = {90, 120, 96};  // grados que puede girar desde el switch
+const int sentido[3] = {1, 1, -1};       // -1 si el angulo baja al alejarse del switch
+const int busqueda[3] = {180, 120, 96};  // grados maximos que gira buscando el switch
 
 // ----- Servos -----
 const int muneca0 = 10;    // la ficha queda en la direccion del brazo
@@ -105,7 +105,7 @@ bool alejar(int i) {
 // Llega al switch, retrocede y vuelve lento hasta tocarlo.
 // Si ya empieza sobre el switch, solo retrocede y vuelve lento
 bool ceroDe(int i) {
-  if (!tocaSwitch(i) && !acercar(i, recorrido[i], velocidadRapida)) return false;
+  if (!tocaSwitch(i) && !acercar(i, busqueda[i], velocidadRapida)) return false;
   if (!alejar(i)) return false;
   if (!acercar(i, 70, velocidadCero[i])) return false;
   posicion[i] = 0;
@@ -176,11 +176,11 @@ bool calcularAngulos(float x, float y, float z, float q[3]) {
   return true;
 }
 
-// Deja el angulo entre 0 y 360
+// Deja el angulo entre -180 y 180
 float normalizar(float grados) {
   grados = fmod(grados, 360);
-  if (grados < 0) grados += 360;
-  if (grados > 359.5) grados = 0;
+  if (grados > 180) grados -= 360;
+  if (grados < -180) grados += 360;
   return grados;
 }
 
@@ -216,7 +216,7 @@ void irAlPunto(float x, float y, float z) {
   float q[3];
   long destino[3];
 
-  if (z < 0 || !calcularAngulos(x, y, z, q)) {
+  if (!calcularAngulos(x, y, z, q)) {
     Serial.println("ERROR: el brazo no llega");
     return;
   }
@@ -228,12 +228,7 @@ void irAlPunto(float x, float y, float z) {
   }
 
   for (int i = 0; i < 3; i++) {
-    float grados = normalizar((q[i] - anguloEnSwitch[i]) * sentido[i]);
-    if (grados > recorrido[i] + 0.5) {
-      Serial.println("ERROR: fuera del recorrido");
-      return;
-    }
-    destino[i] = gradosAPasos(i, grados);
+    destino[i] = gradosAPasos(i, normalizar((q[i] - anguloEnSwitch[i]) * sentido[i]));
   }
 
   Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");

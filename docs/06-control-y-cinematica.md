@@ -114,7 +114,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. Otros comandos: `abrir`, `cerrar`, `agarrar` y `soltar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

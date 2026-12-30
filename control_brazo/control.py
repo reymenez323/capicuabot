@@ -18,7 +18,8 @@ archivoFichas = Path(__file__).with_name("fichas.json")
 cantidadFichas = 7
 alturaSegura = 40  # mm por encima de la ficha al llegar
 
-nombresCoordenadas = ["X", "Y", "Z", "Giro muñeca"]
+nombresCoordenadas = ["X", "Y", "Z", "Giro"]
+incrementos = ["0.5", "1", "2", "5", "10", "20"]
 
 
 class ErrorBrazo(Exception):
@@ -171,25 +172,55 @@ class Ventana(tk.Tk):
     def crearMovimientos(self):
         marco = ttk.LabelFrame(self, text="Mover", padding=8)
         marco.grid(row=2, column=0, sticky="n", padx=8, pady=8)
+        self.crearIncremento(marco).pack(anchor="w")
 
-        ttk.Label(marco, text="Incremento (mm o grados)").grid(row=0, column=0, columnspan=2, sticky="w")
-        ttk.Combobox(marco, textvariable=self.incremento, width=6,
-                     values=["0.5", "1", "2", "5", "10", "20"]).grid(row=0, column=2, pady=(0, 6))
+        flechas = ttk.Frame(marco)
+        flechas.pack(pady=10)
+        self.crearCruceta(flechas).pack(side="left")
+        self.crearColumna(flechas, "Z", 2, "▲\nZ+", "▼\nZ−").pack(side="left", padx=(20, 0))
+        self.crearColumna(flechas, "Giro", 3, "↺\nG+", "↻\nG−").pack(side="left", padx=(12, 0))
 
-        for i, nombre in enumerate(nombresCoordenadas):
-            ttk.Label(marco, text=nombre).grid(row=i + 1, column=0, sticky="w")
-            ttk.Button(marco, text="−", width=15,
-                       command=lambda i=i: self.mover(i, -1)).grid(row=i + 1, column=1, padx=2, pady=2)
-            ttk.Button(marco, text="+", width=15,
-                       command=lambda i=i: self.mover(i, 1)).grid(row=i + 1, column=2, padx=2, pady=2)
+        self.crearFila(marco, "Home", ("Hacer home", "cero"), ("Volver al home", "inicio"))
+        self.crearFila(marco, "Motores", ("Poner duros", "activar"), ("Soltar", "soltar"))
+        self.crearFila(marco, "Dedos", ("Abrir", "abrir"), ("Cerrar", "cerrar"), ("Agarrar", "agarrar"))
 
-        ttk.Separator(marco).grid(row=5, column=0, columnspan=3, sticky="ew", pady=6)
-        botones = [("Hacer home", "cero"), ("Volver al home", "inicio"),
-                   ("Abrir", "abrir"), ("Cerrar", "cerrar"), ("Agarrar", "agarrar")]
-        for i, (texto, comando) in enumerate(botones):
+    def crearIncremento(self, padre):
+        marco = ttk.Frame(padre)
+        ttk.Label(marco, text="Paso (mm o grados)").pack(side="left", padx=(0, 6))
+        for valor in incrementos:
+            tk.Radiobutton(marco, text=valor, value=valor, variable=self.incremento, indicatoron=False,
+                           width=4, selectcolor="#90caf9").pack(side="left")
+        ttk.Entry(marco, textvariable=self.incremento, width=6).pack(side="left", padx=(6, 0))
+        return marco
+
+    def crearFlecha(self, padre, texto, i, signo):
+        return tk.Button(padre, text=texto, width=5, height=2, bg="#e3f2fd", activebackground="#90caf9",
+                         font=("Segoe UI", 12, "bold"), command=lambda: self.mover(i, signo))
+
+    def crearCruceta(self, padre):
+        """X y Y como se ven desde arriba, con el brazo en home apuntando a la derecha."""
+        marco = ttk.Frame(padre)
+        self.crearFlecha(marco, "▲\nY+", 1, 1).grid(row=0, column=1, padx=2, pady=2)
+        self.crearFlecha(marco, "◀\nX−", 0, -1).grid(row=1, column=0, padx=2, pady=2)
+        ttk.Label(marco, text="XY", font=("Segoe UI", 12, "bold")).grid(row=1, column=1)
+        self.crearFlecha(marco, "▶\nX+", 0, 1).grid(row=1, column=2, padx=2, pady=2)
+        self.crearFlecha(marco, "▼\nY−", 1, -1).grid(row=2, column=1, padx=2, pady=2)
+        return marco
+
+    def crearColumna(self, padre, nombre, i, mas, menos):
+        marco = ttk.Frame(padre)
+        self.crearFlecha(marco, mas, i, 1).pack(pady=2)
+        ttk.Label(marco, text=nombre, font=("Segoe UI", 12, "bold")).pack(pady=16)
+        self.crearFlecha(marco, menos, i, -1).pack(pady=2)
+        return marco
+
+    def crearFila(self, padre, nombre, *botones):
+        marco = ttk.Frame(padre)
+        marco.pack(anchor="w", pady=2)
+        ttk.Label(marco, text=nombre, width=9).pack(side="left")
+        for texto, comando in botones:
             ttk.Button(marco, text=texto, width=15,
-                       command=lambda t=texto, c=comando: self.comando(t, c)
-                       ).grid(row=6 + i // 2, column=1 + i % 2, padx=2, pady=2)
+                       command=lambda t=texto, c=comando: self.comando(t, c)).pack(side="left", padx=2)
 
     def crearFichas(self):
         marco = ttk.LabelFrame(self, text="Fichas", padding=8)
@@ -275,6 +306,12 @@ class Ventana(tk.Tk):
         self.hacer(f"Mover {nombresCoordenadas[i]}", lambda: self.brazo.ir(destino))
 
     def comando(self, nombre, comando):
+        if self.trabajo:
+            return
+        if comando == "soltar" and not messagebox.askokcancel(
+                "Soltar los motores", "El brazo puede caerse: sostenlo antes de continuar.\n"
+                "Después habrá que hacer home otra vez."):
+            return
         # Los dedos no cambian el punto; el home sí
         objetivo = None if comando in ("cero", "inicio") else self.objetivo
 

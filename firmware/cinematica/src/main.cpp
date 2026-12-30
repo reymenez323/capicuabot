@@ -109,10 +109,21 @@ bool ceroDe(int i) {
   return true;
 }
 
-void hacerCero() {
-  ceroHecho = false;
+// Los motores activados quedan duros aunque no se muevan
+void activarMotores() {
   for (int i = 0; i < 3; i++) digitalWrite(pinEnable[i], LOW);
   delay(5);
+}
+
+// Sueltos se pueden mover con la mano, por eso se pierde el cero
+void soltarMotores() {
+  for (int i = 0; i < 3; i++) digitalWrite(pinEnable[i], HIGH);
+  ceroHecho = false;
+}
+
+void hacerCero() {
+  ceroHecho = false;
+  activarMotores();
 
   // Primero hombro y codo, para girar la cadera con el brazo recogido
   ceroHecho = ceroDe(1) && ceroDe(2) && ceroDe(0);
@@ -298,7 +309,7 @@ void setup() {
     pinMode(pinSwitch[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
-  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
+  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, activar, soltar, parar, o un punto: x y z giro");
 }
 
 void loop() {
@@ -319,9 +330,11 @@ void loop() {
     moverDedos(dedosCerrados);
   } else if (linea == "agarrar") {
     moverDedos(dedosAgarre);
+  } else if (linea == "activar") {
+    activarMotores();
+    Serial.println("LISTO");
   } else if (linea == "soltar") {
-    for (int i = 0; i < 3; i++) digitalWrite(pinEnable[i], HIGH);
-    ceroHecho = false;
+    soltarMotores();
     Serial.println("LISTO");
   } else if (linea != "parar") {
     leerPunto(linea);

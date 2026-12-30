@@ -106,7 +106,7 @@ class Brazo:
         self.enviar(f"girar {grados:.0f}")
 
     def irAFicha(self, ficha):
-        """Sube, se pone encima de la ficha, gira la muñeca, abre los dedos y baja."""
+        """Sube, se pone encima de la ficha, gira la muñeca y baja. No mueve los dedos."""
         x, y, z, giro = (ficha[k] for k in ("x", "y", "z", "giro"))
         arriba = z + alturaSegura
         actual = self.posicion()
@@ -114,7 +114,6 @@ class Brazo:
             self.ir(*acercarAlBrazo(actual[0], actual[1], arriba))
         self.ir(*acercarAlBrazo(x, y, arriba))
         self.girar(giro)
-        self.enviar("abrir")
         self.ir(x, y, z)
         return [x, y, z, giro]
 

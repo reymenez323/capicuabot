@@ -40,6 +40,7 @@ const int velocidadRapida = 400;
 
 // Ultimo acercamiento al switch. La cadera va a tirones si es muy lenta
 const int velocidadCero[3] = {250, 100, 100};
+const int retroceso[3] = {15, 5, 5};  // grados que se aleja despues de soltar el switch
 
 Servo muneca;
 Servo dedos;
@@ -87,10 +88,10 @@ bool acercar(int i, int grados, int velocidad) {
   return false;
 }
 
-// Se aleja hasta soltar el switch y luego 5 grados mas
+// Se aleja hasta soltar el switch y luego un poco mas
 bool alejar(int i) {
   long maximo = gradosAPasos(i, 60);
-  long extra = gradosAPasos(i, 5);
+  long extra = gradosAPasos(i, retroceso[i]);
   while (extra > 0) {
     if (digitalRead(pinSwitch[i]) == LOW) maximo--;
     else extra--;

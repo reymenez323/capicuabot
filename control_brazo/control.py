@@ -212,7 +212,7 @@ class Ventana(tk.Tk):
                          font=("Segoe UI", 12, "bold"), command=accion)
 
     def crearCruceta(self, padre):
-        """X y Y como se ven desde arriba, con el brazo en home apuntando a la derecha."""
+        """X y Y como se ven desde arriba, con el brazo en home apuntando hacia arriba (Y+)."""
         marco = ttk.Frame(padre)
         self.crearFlecha(marco, "▲\nY+", lambda: self.mover(1, 1)).grid(row=0, column=1, padx=2, pady=2)
         self.crearFlecha(marco, "◀\nX−", lambda: self.mover(0, -1)).grid(row=1, column=0, padx=2, pady=2)

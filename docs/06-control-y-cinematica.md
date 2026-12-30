@@ -66,7 +66,7 @@ q2 = atan2(L1 - Pz, √(Px² + Py²)) - atan2(L3·sen(q3), L2 + L3·cos(q3))
 
 `q2` y `q3` aumentan hacia abajo, y la solución siempre es con el codo arriba. Suponen que los ejes de la cadera y del hombro se cruzan; falta confirmarlo en el CAD.
 
-El cero de los switches no es el cero de las coordenadas. `anguloEnSwitch` guarda el ángulo de las ecuaciones que tiene cada eje al tocar su switch. El origen de las coordenadas está sobre el eje de la cadera, a la altura desde donde se midió `L1`.
+El cero de los switches no es el cero de las coordenadas. `anguloEnSwitch` guarda el ángulo de las ecuaciones que tiene cada eje al tocar su switch. El origen de las coordenadas está sobre el eje de la cadera, a la altura desde donde se midió `L1`. En home el brazo apunta hacia `Y+` y la cadera gira en sentido horario hasta `X+`: la zona de trabajo tiene `x` y `y` positivas.
 
 Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su recorrido. Los motores terminan juntos, pero la punta no va en línea recta.
 

@@ -6,11 +6,11 @@ import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from web import Simulacion, crear_servidor
+from web import Simulacion, crearServidor
 
 
 class TestSimulacion(unittest.TestCase):
-    def test_manos_completas(self):
+    def testManosCompletas(self):
         for n in (4, 2):
             for _ in range(3):
                 s = Simulacion(n, tiempo=0.001, pausa=0)
@@ -30,7 +30,7 @@ class TestSimulacion(unittest.TestCase):
                 s.jugar()  # reparte otra
                 self.assertEqual(s.estado()["cadena"], [])
 
-    def test_detener_y_seguir(self):
+    def testDetenerYSeguir(self):
         s = Simulacion(4, tiempo=0.001, pausa=0.01)
         threading.Thread(target=s.ejecutar, daemon=True).start()
         s.jugar()
@@ -49,7 +49,7 @@ class TestSimulacion(unittest.TestCase):
 class TestServidor(unittest.TestCase):
     def setUp(self):
         self.partida = Simulacion(4, tiempo=0.001, pausa=0)
-        self.servidor = crear_servidor(self.partida, 0)
+        self.servidor = crearServidor(self.partida, 0)
         self.url = f"http://localhost:{self.servidor.server_port}"
         threading.Thread(target=self.servidor.serve_forever, daemon=True).start()
 
@@ -57,7 +57,7 @@ class TestServidor(unittest.TestCase):
         self.servidor.shutdown()
         self.servidor.server_close()
 
-    def test_rutas(self):
+    def testRutas(self):
         with urlopen(self.url + "/") as r:
             self.assertIn("Vista de la cámara", r.read().decode())
         with urlopen(Request(self.url + "/jugar", method="POST")) as r:
@@ -65,7 +65,7 @@ class TestServidor(unittest.TestCase):
         with urlopen(Request(self.url + "/detener", method="POST")) as r:
             self.assertFalse(json.load(r)["corriendo"])
 
-    def test_rechaza_otras_paginas(self):
+    def testRechazaOtrasPaginas(self):
         with self.assertRaises(HTTPError) as c:
             urlopen(Request(self.url + "/jugar", method="POST",
                             headers={"Origin": "http://otra.com"}))

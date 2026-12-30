@@ -160,12 +160,12 @@ abrirCamara(localStorage.getItem("camara"));
 
 // ---------- Fichas en 2D: miden 2 x 1, con el primer número a la izquierda ----------
 const g = .25;
-const PUNTOS = [[], [[0, 0]], [[-g, -g], [g, g]], [[-g, -g], [0, 0], [g, g]],
+const puntosPorNumero = [[], [[0, 0]], [[-g, -g], [g, g]], [[-g, -g], [0, 0], [g, g]],
   [[-g, -g], [-g, g], [g, -g], [g, g]], [[-g, -g], [-g, g], [g, -g], [g, g], [0, 0]],
   [[-g, -g], [0, -g], [g, -g], [-g, g], [0, g], [g, g]]];
 
 function dibujarFicha([a, b], x, y, angulo, resaltada) {
-  const puntos = [a, b].flatMap((n, mitad) => PUNTOS[n].map(([px, py]) =>
+  const puntos = [a, b].flatMap((n, mitad) => puntosPorNumero[n].map(([px, py]) =>
     `<circle cx="${px + mitad - .5}" cy="${py}" r=".09"/>`)).join("");
   return `<g transform="translate(${x} ${y}) rotate(${angulo})" fill="#17181c">
     <rect x="-.97" y="-.47" width="1.94" height=".94" rx=".13" fill="#f7f3e3"
@@ -175,7 +175,7 @@ function dibujarFicha([a, b], x, y, angulo, resaltada) {
 
 // La cadena crece desde la salida en dos brazos que doblan al llegar al
 // borde, así las fichas puestas no cambian de sitio.
-const LIMITE = 7;
+const limite = 7;
 function colocarCadena(cadena, inicio) {
   if (!cadena.length) return [];
   const doble = cadena[inicio][0] === cadena[inicio][1];
@@ -188,7 +188,7 @@ function colocarCadena(cadena, inicio) {
         cx = x + dx / 2; cy = y + dy / 2; giro = 90;
         x += dx; y += dy;
       } else {
-        const doblar = dx ? x * dx + 2 > LIMITE : Math.abs(y - fila) >= 2.4;
+        const doblar = dx ? x * dx + 2 > limite : Math.abs(y - fila) >= 2.4;
         if (doblar) {
           const ex = x + dx / 2, ey = y + dy / 2;
           if (dx) { fila = y; sentido = dx; dx = 0; dy = s; } else { dx = -sentido; dy = 0; }
@@ -214,7 +214,7 @@ function pintarMesa({ cadena, inicio, ultima }) {
   const puestas = colocarCadena(cadena, inicio);
   const xs = puestas.map(p => p.x), ys = puestas.map(p => p.y);
   // Encuadre mínimo fijo para que las primeras fichas no salgan enormes.
-  const mx = Math.max(LIMITE + 1.6, ...xs.map(x => Math.abs(x) + 1.3));
+  const mx = Math.max(limite + 1.6, ...xs.map(x => Math.abs(x) + 1.3));
   const my = Math.max(5, ...ys.map(y => Math.abs(y) + 1.3));
   $("mesa").setAttribute("viewBox", `${-mx} ${-my} ${2 * mx} ${2 * my}`);
   $("mesa").innerHTML = puestas.map(p =>

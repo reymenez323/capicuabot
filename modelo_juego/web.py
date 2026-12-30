@@ -20,11 +20,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from jugador import Robot
-from reglas import FICHAS, NOMBRE_LADO, Mesa, leer_ficha, quien_sale, texto
+from reglas import todasLasFichas, nombresDeLado, Mesa, leerFicha, quienSale, texto
 
-PAGINA = Path(__file__).with_name("pagina.html")
-NOMBRES = {4: ["Robot", "Rival 1", "Compañero", "Rival 2"],
-           2: ["Robot", "Rival"]}
+archivoPagina = Path(__file__).with_name("pagina.html")
+nombresDeJugadores = {4: ["Robot", "Rival 1", "Compañero", "Rival 2"],
+                      2: ["Robot", "Rival"]}
 
 
 class Simulacion:
@@ -32,7 +32,7 @@ class Simulacion:
 
     def __init__(self, jugadores=4, tiempo=2.0, pausa=1.2):
         self.n = jugadores
-        self.nombres = NOMBRES[jugadores]
+        self.nombres = nombresDeJugadores[jugadores]
         self.tiempo = tiempo  # segundos que piensa el modelo
         self.pausa = pausa  # segundos entre jugadas, para poder seguirlas
         self.candado = threading.Lock()
@@ -67,11 +67,11 @@ class Simulacion:
         random.shuffle(fichas)
         self.manos = [fichas[i * 7:i * 7 + 7] for i in range(self.n)]
         self.pozo = fichas[7 * self.n:]
-        sale, ficha = quien_sale(self.manos)
-        self.mesa = Mesa(sale, True, jugadores=self.n, ficha_salida=ficha)
+        sale, ficha = quienSale(self.manos)
+        self.mesa = Mesa(sale, True, jugadores=self.n, fichaSalida=ficha)
         self.robots = [
-            Robot(j, [FICHAS[f] for f in mano], sale, True, tiempo=self.tiempo,
-                  jugadores=self.n, ficha_salida=FICHAS[ficha])
+            Robot(j, [todasLasFichas[f] for f in mano], sale, True, tiempo=self.tiempo,
+                  jugadores=self.n, fichaSalida=todasLasFichas[ficha])
             for j, mano in enumerate(self.manos)]
         self.recomendada = None
         self.mensaje = f"Nueva mano. Sale {self.nombres[sale]} con {texto(ficha)}."
@@ -110,20 +110,20 @@ class Simulacion:
             self.manos[j].append(f)
             self.mesa.robar()
             for r in self.robots:
-                r.registrar_robo(FICHAS[f] if r.puesto == j else None)
+                r.registrarRobo(todasLasFichas[f] if r.puesto == j else None)
             self.mensaje = f"{nombre} roba una ficha."
         elif d.pasa:
             self.mesa.pasar()
             for r in self.robots:
-                r.registrar_pase()
+                r.registrarPase()
             self.mensaje = f"{nombre} pasa."
         else:
-            f = leer_ficha(d.ficha)
+            f = leerFicha(d.ficha)
             lado = d.lado or "izquierda"
-            self.mesa.jugar(f, NOMBRE_LADO.index(lado))
+            self.mesa.jugar(f, nombresDeLado.index(lado))
             self.manos[j].remove(f)
             for r in self.robots:
-                r.registrar_jugada(d.ficha, lado)
+                r.registrarJugada(d.ficha, lado)
             self.mensaje = (f"{nombre} juega {texto(f)}"
                             + (f" por la {d.lado}." if d.lado else "."))
         if self.mesa.terminada:
@@ -148,20 +148,20 @@ class Simulacion:
             lados = {}
             if not mesa.terminada:
                 for f, lado in mesa.legales(robot.mano):
-                    lados.setdefault(f, []).append(NOMBRE_LADO[lado])
+                    lados.setdefault(f, []).append(nombresDeLado[lado])
             elegida = self.recomendada and self.recomendada.ficha
-            elegida = leer_ficha(elegida) if elegida else None
+            elegida = leerFicha(elegida) if elegida else None
             # Posición en la cadena de la ficha con la que se salió.
             inicio = 0
             if mesa.jugadas:
-                salida = FICHAS[mesa.jugadas[0]]
+                salida = todasLasFichas[mesa.jugadas[0]]
                 inicio = [tuple(sorted(c)) for c in mesa.cadena].index(salida)
             return base | {
-                "mano": [{"ficha": FICHAS[f][::-1], "lados": lados.get(f, []),
+                "mano": [{"ficha": todasLasFichas[f][::-1], "lados": lados.get(f, []),
                           "elegida": f == elegida} for f in sorted(robot.mano)],
                 "cadena": list(mesa.cadena),
                 "inicio": inicio,
-                "ultima": FICHAS[mesa.jugadas[-1]] if mesa.jugadas else None,
+                "ultima": todasLasFichas[mesa.jugadas[-1]] if mesa.jugadas else None,
                 "jugadores": [
                     {"nombre": nombre, "fichas": mesa.cuentas[j],
                      "turno": j == mesa.turno and not mesa.terminada}
@@ -170,20 +170,20 @@ class Simulacion:
             }
 
 
-def crear_servidor(partida, puerto):
+def crearServidor(partida, puerto):
     class Peticion(BaseHTTPRequestHandler):
         def do_GET(self):
-            if not self._es_local():
+            if not self._esLocal():
                 return
             if self.path == "/":
-                self._responder(PAGINA.read_bytes(), "text/html; charset=utf-8")
+                self._responder(archivoPagina.read_bytes(), "text/html; charset=utf-8")
             elif self.path == "/estado":
                 self._json(partida.estado())
             else:
                 self.send_error(404)
 
         def do_POST(self):
-            if not self._es_local():
+            if not self._esLocal():
                 return
             if self.path == "/jugar":
                 partida.jugar()
@@ -194,7 +194,7 @@ def crear_servidor(partida, puerto):
                 return
             self._json(partida.estado())
 
-        def _es_local(self):
+        def _esLocal(self):
             """Impide que otra página abierta en el navegador use los botones."""
             permitidos = {f"{h}:{self.server.server_port}"
                           for h in ("localhost", "127.0.0.1")}
@@ -231,19 +231,19 @@ def main():
     ap = argparse.ArgumentParser(description="Página web del robot de dominó")
     ap.add_argument("--jugadores", type=int, choices=(2, 4), default=4)
     ap.add_argument("--puerto", type=int, default=8000)
-    ap.add_argument("--sin-navegador", action="store_true",
+    ap.add_argument("--sin-navegador", dest="sinNavegador", action="store_true",
                     help="no abrir el navegador automáticamente")
     args = ap.parse_args()
     partida = Simulacion(args.jugadores)
     try:
-        servidor = crear_servidor(partida, args.puerto)
+        servidor = crearServidor(partida, args.puerto)
     except OSError:
         raise SystemExit(f"El puerto {args.puerto} está ocupado. ¿Ya está abierta "
                          f"la página? Prueba con --puerto {args.puerto + 1}")
     threading.Thread(target=partida.ejecutar, daemon=True).start()
     direccion = f"http://localhost:{args.puerto}"
     print(f"Página abierta en {direccion}  (Ctrl+C para cerrar)", flush=True)
-    if not args.sin_navegador:
+    if not args.sinNavegador:
         webbrowser.open(direccion)
     try:
         servidor.serve_forever()

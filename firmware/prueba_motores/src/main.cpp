@@ -15,17 +15,17 @@ Motor motores[] = {
   {"codo",    11,   12,    25,   false},
 };
 
-const int ACTIVAR    = LOW;
-const int DESACTIVAR = HIGH;
+const int nivelActivar    = LOW;
+const int nivelDesactivar = HIGH;
 
 void activar(Motor &motor) {
-  digitalWrite(motor.pinEnable, ACTIVAR);
+  digitalWrite(motor.pinEnable, nivelActivar);
   motor.activado = true;
   Serial.println(motor.nombre + ": activado");
 }
 
 void desactivar(Motor &motor) {
-  digitalWrite(motor.pinEnable, DESACTIVAR);
+  digitalWrite(motor.pinEnable, nivelDesactivar);
   motor.activado = false;
   Serial.println(motor.nombre + ": desactivado");
 }
@@ -110,7 +110,7 @@ void ejecutar(String texto) {
 
 void setup() {
   for (Motor &motor : motores) {
-    digitalWrite(motor.pinEnable, DESACTIVAR);
+    digitalWrite(motor.pinEnable, nivelDesactivar);
     pinMode(motor.pinEnable, OUTPUT);
 
     pinMode(motor.pinDir, OUTPUT);

@@ -3,57 +3,58 @@ import random
 import unittest
 from collections import Counter
 
-from jugador import Repartidor, Robot, politica_azar, terminar_mano
-from reglas import (DER, FICHAS, INDICE, IZQ, JugadaInvalida, Mesa, Reglas,
-                    leer_ficha, quien_sale, rango_salida)
+from jugador import Repartidor, Robot, politicaAzar, terminarMano
+from reglas import (ladoDer, todasLasFichas, indiceDeFicha, ladoIzq,
+                    JugadaInvalida, Mesa, Reglas,
+                    leerFicha, quienSale, rangoSalida)
 
 
 def ids(*fichas):
-    return [leer_ficha(f) for f in fichas]
+    return [leerFicha(f) for f in fichas]
 
 
 class TestReglas(unittest.TestCase):
-    def test_juego_de_fichas(self):
-        self.assertEqual(len(FICHAS), 28)
-        self.assertEqual((FICHAS[0], FICHAS[-1]), ((0, 0), (6, 6)))
+    def testJuegoDeFichas(self):
+        self.assertEqual(len(todasLasFichas), 28)
+        self.assertEqual((todasLasFichas[0], todasLasFichas[-1]), ((0, 0), (6, 6)))
 
-    def test_primera_mano_exige_doble_seis(self):
-        m = Mesa(primera_mano=True)
-        self.assertEqual(m.legales(ids("66", "64")), [(INDICE[(6, 6)], IZQ)])
+    def testPrimeraManoExigeDobleSeis(self):
+        m = Mesa(primeraMano=True)
+        self.assertEqual(m.legales(ids("66", "64")), [(indiceDeFicha[(6, 6)], ladoIzq)])
         with self.assertRaises(JugadaInvalida):
-            m.jugar(leer_ficha("64"))
+            m.jugar(leerFicha("64"))
 
-    def test_cadena_y_lados(self):
+    def testCadenaYLados(self):
         m = Mesa()
-        m.jugar(leer_ficha("64"))
-        m.jugar(leer_ficha("63"), DER)
-        m.jugar(leer_ficha("41"), IZQ)
+        m.jugar(leerFicha("64"))
+        m.jugar(leerFicha("63"), ladoDer)
+        m.jugar(leerFicha("41"), ladoIzq)
         self.assertEqual(m.dibujo(), "[1|4] [4|6] [6|3]")
         self.assertEqual((m.izq, m.der, m.turno), (1, 3, 3))
         with self.assertRaises(JugadaInvalida):
-            m.jugar(leer_ficha("55"), DER)
+            m.jugar(leerFicha("55"), ladoDer)
         with self.assertRaises(JugadaInvalida):
-            m.jugar(leer_ficha("41"), IZQ)
+            m.jugar(leerFicha("41"), ladoIzq)
 
-    def test_capicua(self):
+    def testCapicua(self):
         m = Mesa()
-        m.jugar(leer_ficha("64"))
+        m.jugar(leerFicha("64"))
         m.cuentas[1] = 1
-        m.jugar(leer_ficha("41"), IZQ)
+        m.jugar(leerFicha("41"), ladoIzq)
         self.assertTrue(m.terminada)
         self.assertFalse(m.capicua)
         m = Mesa()
-        m.jugar(leer_ficha("64"))
-        m.jugar(leer_ficha("63"), DER)
+        m.jugar(leerFicha("64"))
+        m.jugar(leerFicha("63"), ladoDer)
         m.cuentas[2] = 1
-        m.jugar(leer_ficha("43"), IZQ)
+        m.jugar(leerFicha("43"), ladoIzq)
         self.assertTrue(m.capicua)
         self.assertEqual(m.resultado([ids("10"), ids("22"), [], ids("00")]),
                          (0, [25 + 5, 0]))
 
-    def test_bonos_de_pase(self):
+    def testBonosDePase(self):
         m = Mesa()
-        m.jugar(leer_ficha("66"))
+        m.jugar(leerFicha("66"))
         m.pasar()
         self.assertEqual(m.bonos, [25, 0])
         m.pasar()
@@ -62,7 +63,7 @@ class TestReglas(unittest.TestCase):
         with self.assertRaises(JugadaInvalida):
             m.pasar()
 
-    def test_reglas_de_tranque(self):
+    def testReglasDeTranque(self):
         manos = [ids("30"), ids("21", "10"), ids("65"), ids("20")]
         # Tranca el 0 con 3; siguiente 4; compañero 11; el otro rival 2.
         esperado = {"lado": 0, "individual": 1, "parejas": 1}
@@ -73,7 +74,7 @@ class TestReglas(unittest.TestCase):
             ganador, puntos = m.resultado(manos)
             self.assertEqual((ganador, puntos[pareja]), (pareja, 20), modo)
 
-    def test_partidas_al_azar(self):
+    def testPartidasAlAzar(self):
         """El tranque se detecta exactamente cuando nadie puede jugar."""
         rng = random.Random(1)
         trancadas = 0
@@ -82,7 +83,7 @@ class TestReglas(unittest.TestCase):
             rng.shuffle(fichas)
             manos = [fichas[i * 7:i * 7 + 7] for i in range(4)]
             m = Mesa(rng.randrange(4))
-            terminar_mano(m, manos, [politica_azar] * 4, rng)
+            terminarMano(m, manos, [politicaAzar] * 4, rng)
             nadie = not any(m.legales(mano) for mano in manos)
             if m.trancada:
                 trancadas += 1
@@ -96,9 +97,9 @@ class TestReglas(unittest.TestCase):
 
 
 class TestRobot(unittest.TestCase):
-    MANO = ["66", "64", "53", "50", "41", "22", "10"]
+    manoDePrueba = ["66", "64", "53", "50", "41", "22", "10"]
 
-    def test_reparto_respeta_pases_y_es_uniforme(self):
+    def testRepartoRespetaPasesYEsUniforme(self):
         # El jugador 1 no lleva seis: quedan cuatro repartos posibles.
         rep = Repartidor(ids("61", "21", "31"),
                          [(1, 2), (0, 1, 2), (0, 1, 2)], [1, 1, 1])
@@ -108,13 +109,13 @@ class TestRobot(unittest.TestCase):
         for n in c.values():
             self.assertAlmostEqual(n / 4000, 0.25, delta=0.04)
 
-    def test_probabilidades_suman_y_respetan_pases(self):
-        r = Robot(0, self.MANO, 1, semilla=1)
-        inicial = Robot(0, self.MANO, 0).repartos_posibles()
+    def testProbabilidadesSumanYRespetanPases(self):
+        r = Robot(0, self.manoDePrueba, 1, semilla=1)
+        inicial = Robot(0, self.manoDePrueba, 0).repartosPosibles()
         self.assertEqual(inicial, 399072960)  # 21! / (7! 7! 7!)
-        r.registrar_jugada("55")
-        r.registrar_pase()
-        self.assertLess(r.repartos_posibles(), inicial)
+        r.registrarJugada("55")
+        r.registrarPase()
+        self.assertLess(r.repartosPosibles(), inicial)
         prob = r.probabilidades(300)
         self.assertEqual(len(prob), 20)
         for (a, b), fila in prob.items():
@@ -124,48 +125,48 @@ class TestRobot(unittest.TestCase):
         for j, n in ((1, 6), (2, 7), (3, 7)):
             self.assertAlmostEqual(sum(p[j] for p in prob.values()), n)
 
-    def test_deduce_de_lo_que_no_jugaron(self):
+    def testDeduceDeLoQueNoJugaron(self):
         """Quien sale con 1/0 probablemente no lleva fichas mejores como 5/5."""
         mano = ["66", "64", "53", "50", "41", "22", "20"]
         r = Robot(0, mano, 1, semilla=1)
-        r.registrar_jugada("10")
+        r.registrarJugada("10")
         p = r.probabilidades(4000)[(5, 5)]
         self.assertLess(p[1], 0.9 * 6 / 20)
 
-    def test_deduccion_con_extremos_iguales(self):
-        r = Robot(0, self.MANO, 1, mundos=5, semilla=1)
-        r.registrar_jugada("55")
-        r.registrar_jugada("54", "derecha")
-        r.registrar_jugada("44", "derecha")
+    def testDeduccionConExtremosIguales(self):
+        r = Robot(0, self.manoDePrueba, 1, mundos=5, semilla=1)
+        r.registrarJugada("55")
+        r.registrarJugada("54", "derecha")
+        r.registrarJugada("44", "derecha")
         r.decidir()
 
-    def test_abre_obligado_con_doble_seis(self):
-        r = Robot(0, self.MANO, 0, primera_mano=True)
+    def testAbreObligadoConDobleSeis(self):
+        r = Robot(0, self.manoDePrueba, 0, primeraMano=True)
         self.assertEqual(r.decidir().ficha, (6, 6))
 
-    def test_pasa_si_no_lleva(self):
+    def testPasaSiNoLleva(self):
         r = Robot(0, ["66", "64", "53", "50", "41", "22", "10"], 3)
-        r.registrar_jugada("33")
+        r.registrarJugada("33")
         self.assertEqual(r.decidir().ficha, (5, 3))
         r = Robot(0, ["66", "64", "55", "50", "41", "22", "10"], 3)
-        r.registrar_jugada("33")
+        r.registrarJugada("33")
         self.assertTrue(r.decidir().pasa)
 
-    def test_rechaza_lecturas_imposibles(self):
-        r = Robot(0, self.MANO, 3)
+    def testRechazaLecturasImposibles(self):
+        r = Robot(0, self.manoDePrueba, 3)
         with self.assertRaises(JugadaInvalida):
-            r.registrar_jugada("64")  # la tiene el robot
-        r.registrar_jugada("63")
+            r.registrarJugada("64")  # la tiene el robot
+        r.registrarJugada("63")
         with self.assertRaises(JugadaInvalida):
-            r.registrar_pase()  # el robot sí puede jugar
+            r.registrarPase()  # el robot sí puede jugar
         with self.assertRaises(JugadaInvalida):
             Robot(0, ["66"] * 7, 0)
         with self.assertRaises(JugadaInvalida):
-            Robot(0, self.MANO, 1, primera_mano=True)  # el 6/6 lo tiene el robot
+            Robot(0, self.manoDePrueba, 1, primeraMano=True)  # el 6/6 lo tiene el robot
 
-    def test_gana_si_puede_dominar(self):
+    def testGanaSiPuedeDominar(self):
         """Con una sola ficha y dos lados, cierra por capicúa o domina."""
-        r = Robot(0, self.MANO, 0, mundos=20, semilla=1)
+        r = Robot(0, self.manoDePrueba, 0, mundos=20, semilla=1)
         r.mano = ids("41")
         r.mesa.cuentas[0] = 1
         r.mesa.izq, r.mesa.der = 4, 1
@@ -176,25 +177,25 @@ class TestRobot(unittest.TestCase):
         self.assertEqual(d.ficha, (4, 1))
         self.assertEqual(d.opciones[0][3], 1.0)
 
-    def test_decision_no_cambia_el_estado(self):
-        r = Robot(0, self.MANO, 0, mundos=10, semilla=1)
+    def testDecisionNoCambiaElEstado(self):
+        r = Robot(0, self.manoDePrueba, 0, mundos=10, semilla=1)
         d = r.decidir()
         self.assertEqual((len(r.mano), r.mesa.jugadas), (7, []))
         self.assertIsNone(d.lado)
-        r.registrar_jugada(d.ficha)
+        r.registrarJugada(d.ficha)
         self.assertEqual(len(r.mano), 6)
 
 
 
 class TestDosJugadores(unittest.TestCase):
-    MANO = ["66", "64", "53", "50", "41", "22", "10"]
+    manoDePrueba = ["66", "64", "53", "50", "41", "22", "10"]
 
-    def test_robar_y_pasar(self):
+    def testRobarYPasar(self):
         m = Mesa(jugadores=2)
         self.assertEqual(m.pozo, 14)
         with self.assertRaises(JugadaInvalida):
             m.robar()  # el que sale no roba
-        m.jugar(leer_ficha("66"))
+        m.jugar(leerFicha("66"))
         with self.assertRaises(JugadaInvalida):
             m.pasar()  # queda pozo
         m.robar()
@@ -206,32 +207,32 @@ class TestDosJugadores(unittest.TestCase):
         m.pasar()
         self.assertEqual((m.turno, m.bonos), (0, [0, 0]))
 
-    def test_quien_sale(self):
-        self.assertEqual(quien_sale([ids("33", "65"), ids("44", "10")]),
-                         (1, INDICE[(4, 4)]))
-        self.assertEqual(quien_sale([ids("32", "65"), ids("64", "10")]),
-                         (0, INDICE[(5, 6)]))
+    def testQuienSale(self):
+        self.assertEqual(quienSale([ids("33", "65"), ids("44", "10")]),
+                         (1, indiceDeFicha[(4, 4)]))
+        self.assertEqual(quienSale([ids("32", "65"), ids("64", "10")]),
+                         (0, indiceDeFicha[(5, 6)]))
 
-    def test_robot_roba(self):
+    def testRobotRoba(self):
         r = Robot(0, ["66", "64", "55", "50", "41", "22", "10"], 1, jugadores=2)
-        r.registrar_jugada("33")
+        r.registrarJugada("33")
         self.assertTrue(r.decidir().roba)
         with self.assertRaises(JugadaInvalida):
-            r.registrar_robo("33")
-        r.registrar_robo("20")
+            r.registrarRobo("33")
+        r.registrarRobo("20")
         self.assertTrue(r.decidir().roba)
-        r.registrar_robo("30")
+        r.registrarRobo("30")
         self.assertEqual(r.decidir().ficha, (3, 0))
 
-    def test_deduce_de_los_robos(self):
-        r = Robot(0, self.MANO, 0, jugadores=2, semilla=1)
-        self.assertEqual(r.repartos_posibles(), 116280)  # 21 sobre 7
-        r.registrar_jugada("66")
+    def testDeduceDeLosRobos(self):
+        r = Robot(0, self.manoDePrueba, 0, jugadores=2, semilla=1)
+        self.assertEqual(r.repartosPosibles(), 116280)  # 21 sobre 7
+        r.registrarJugada("66")
         for _ in range(3):
-            r.registrar_robo()
+            r.registrarRobo()
         with self.assertRaises(JugadaInvalida):
             r.probabilidades()  # aún no jugó
-        r.registrar_jugada("63")
+        r.registrarJugada("63")
         prob = r.probabilidades(300)
         self.assertEqual(len(prob), 28 - 6 - 2)
         for ficha, fila in prob.items():
@@ -240,20 +241,20 @@ class TestDosJugadores(unittest.TestCase):
         self.assertAlmostEqual(sum(p[1] for p in prob.values()), 9)
         self.assertAlmostEqual(sum(p["pozo"] for p in prob.values()), 11)
 
-    def test_el_reparto_real_siempre_es_posible(self):
+    def testElRepartoRealSiempreEsPosible(self):
         """En partidas al azar, lo deducido nunca descarta la verdad, y los
         repartos imaginados son coherentes con todo lo observado."""
         rng = random.Random(5)
-        con_robo = 0
+        conRobo = 0
         for partida in range(300):
             fichas = list(range(28))
             rng.shuffle(fichas)
             manos, pozo = [fichas[:7], fichas[7:14]], fichas[14:]
             primera = partida % 2 == 0
-            sale, ficha = quien_sale(manos) if primera else (rng.randrange(2), 27)
-            m = Mesa(sale, primera, jugadores=2, ficha_salida=ficha)
-            r = Robot(0, [FICHAS[f] for f in manos[0]], sale, primera,
-                      jugadores=2, ficha_salida=FICHAS[ficha], semilla=partida)
+            sale, ficha = quienSale(manos) if primera else (rng.randrange(2), 27)
+            m = Mesa(sale, primera, jugadores=2, fichaSalida=ficha)
+            r = Robot(0, [todasLasFichas[f] for f in manos[0]], sale, primera,
+                      jugadores=2, fichaSalida=todasLasFichas[ficha], semilla=partida)
             while not m.terminada:
                 j = m.turno
                 if j == 0:
@@ -268,47 +269,47 @@ class TestDosJugadores(unittest.TestCase):
                     self.assertEqual((len(x.manos[1]), len(x.pozo)),
                                      (len(manos[1]), len(pozo)))
                     self.assertFalse(
-                        any(r.mesa.no_tiene[1] & (1 << n)
-                            for f in x.manos[1] for n in FICHAS[f])
+                        any(r.mesa.noTiene[1] & (1 << n)
+                            for f in x.manos[1] for n in todasLasFichas[f])
                         and not r.lotes)
-                    con_robo += bool(r.lotes)
+                    conRobo += bool(r.lotes)
                 legales = m.legales(manos[j])
                 if legales:
                     f, lado = rng.choice(legales)
                     manos[j].remove(f)
                     m.jugar(f, lado)
-                    r.registrar_jugada(FICHAS[f], ("izquierda", "derecha")[lado])
+                    r.registrarJugada(todasLasFichas[f], ("izquierda", "derecha")[lado])
                 elif m.pozo:
                     manos[j].append(pozo.pop())
                     m.robar()
-                    r.registrar_robo(FICHAS[manos[j][-1]] if j == 0 else None)
+                    r.registrarRobo(todasLasFichas[manos[j][-1]] if j == 0 else None)
                 else:
                     m.pasar()
-                    r.registrar_pase()
+                    r.registrarPase()
                 self.assertEqual([len(x) for x in manos], m.cuentas)
                 self.assertEqual(m.cuentas, r.mesa.cuentas)
             if m.trancada:
                 self.assertFalse(any(m.legales(x) for x in manos))
-        self.assertGreater(con_robo, 100)
+        self.assertGreater(conRobo, 100)
 
-    def test_deduccion_coincide_con_la_frecuencia_real(self):
+    def testDeduccionCoincideConLaFrecuenciaReal(self):
         """Compara lo deducido con barajar millones de veces la misma historia:
         aquí, sale el robot con 6/6, el rival roba 1 que no sirve y juega 6/3."""
-        r = Robot(0, self.MANO, 0, jugadores=2, semilla=2, inferir=False)
-        r.registrar_jugada("66")
-        r.registrar_robo()
-        r.registrar_robo()
-        r.registrar_jugada("63")
+        r = Robot(0, self.manoDePrueba, 0, jugadores=2, semilla=2, inferir=False)
+        r.registrarJugada("66")
+        r.registrarRobo()
+        r.registrarRobo()
+        r.registrarJugada("63")
         p = r.probabilidades(6000)
         rng = random.Random(9)
-        otras = [f for f in range(28) if f not in ids(*self.MANO)]
+        otras = [f for f in range(28) if f not in ids(*self.manoDePrueba)]
         n = tiene = 0
         while n < 1500:
             rng.shuffle(otras)
-            if otras[8] == INDICE[(3, 6)] and \
-                    not any(6 in FICHAS[f] for f in otras[:8]):
+            if otras[8] == indiceDeFicha[(3, 6)] and \
+                    not any(6 in todasLasFichas[f] for f in otras[:8]):
                 n += 1
-                tiene += INDICE[(5, 5)] in otras[:8]
+                tiene += indiceDeFicha[(5, 5)] in otras[:8]
         self.assertAlmostEqual(p[(5, 5)][1], tiene / n, delta=0.05)
 
 

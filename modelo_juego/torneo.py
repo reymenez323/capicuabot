@@ -11,29 +11,29 @@ import statistics
 from functools import partial
 from multiprocessing import Pool
 
-from jugador import (Robot, politica_azar, politica_bota_gorda,
-                     politica_heuristica)
-from reglas import FICHAS, Mesa
+from jugador import (Robot, politicaAzar, politicaBotaGorda,
+                     politicaHeuristica)
+from reglas import todasLasFichas, Mesa
 
-RIVALES = {
-    "azar": politica_azar,
-    "bota gorda": politica_bota_gorda,
-    "heurística": politica_heuristica,
+tiposDeRival = {
+    "azar": politicaAzar,
+    "bota gorda": politicaBotaGorda,
+    "heurística": politicaHeuristica,
     "sin pesos": None,  # el mismo modelo, sin deducir de las jugadas
 }
 
 
-def jugar_mano(manos, salidor, pareja_robot, rival, mundos, semilla, pozo=()):
+def jugarMano(manos, salidor, parejaRobot, rival, mundos, semilla, pozo=()):
     """Diferencia de puntos y victoria, vistas desde el bando del robot."""
     rng = random.Random(semilla)
     manos = [mano[:] for mano in manos]
     n = len(manos)
     pozo = list(pozo)
     mesa = Mesa(salidor, jugadores=n)
-    robots = {j: Robot(j, [FICHAS[f] for f in manos[j]], salidor,
+    robots = {j: Robot(j, [todasLasFichas[f] for f in manos[j]], salidor,
                        mundos=mundos, semilla=rng.random(),
-                       inferir=j % 2 == pareja_robot, jugadores=n)
-              for j in range(n) if j % 2 == pareja_robot or rival is None}
+                       inferir=j % 2 == parejaRobot, jugadores=n)
+              for j in range(n) if j % 2 == parejaRobot or rival is None}
     while not mesa.terminada:
         j = mesa.turno
         legales = mesa.legales(manos[j])
@@ -42,38 +42,38 @@ def jugar_mano(manos, salidor, pareja_robot, rival, mundos, semilla, pozo=()):
             manos[j].append(f)
             mesa.robar()
             for r in robots.values():
-                r.registrar_robo(FICHAS[f] if r.puesto == j else None)
+                r.registrarRobo(todasLasFichas[f] if r.puesto == j else None)
             continue
         if j in robots:
             d = robots[j].decidir()
             ficha, lado = d.ficha, d.lado or "izquierda"
         elif legales:
             f, l = rival(mesa, manos[j], legales, rng)
-            ficha, lado = FICHAS[f], ("izquierda", "derecha")[l]
+            ficha, lado = todasLasFichas[f], ("izquierda", "derecha")[l]
         else:
             ficha = None
         if ficha is None:
             mesa.pasar()
             for r in robots.values():
-                r.registrar_pase()
+                r.registrarPase()
         else:
-            f = FICHAS.index(tuple(sorted(ficha)))
+            f = todasLasFichas.index(tuple(sorted(ficha)))
             manos[j].remove(f)
             mesa.jugar(f, ("izquierda", "derecha").index(lado))
             for r in robots.values():
-                r.registrar_jugada(ficha, lado)
+                r.registrarJugada(ficha, lado)
     ganador, puntos = mesa.resultado(manos)
-    return puntos[pareja_robot] - puntos[1 - pareja_robot], ganador == pareja_robot
+    return puntos[parejaRobot] - puntos[1 - parejaRobot], ganador == parejaRobot
 
 
-def jugar_reparto(semilla, rival, mundos, jugadores=4):
+def jugarReparto(semilla, rival, mundos, jugadores=4):
     rng = random.Random(semilla)
     fichas = list(range(28))
     rng.shuffle(fichas)
     manos = [fichas[i * 7:i * 7 + 7] for i in range(jugadores)]
     salidor = rng.randrange(jugadores)
-    return [jugar_mano(manos, salidor, p, RIVALES[rival], mundos, semilla,
-                       fichas[jugadores * 7:])
+    return [jugarMano(manos, salidor, p, tiposDeRival[rival], mundos, semilla,
+                      fichas[jugadores * 7:])
             for p in (0, 1)]
 
 
@@ -85,8 +85,8 @@ def main():
     ap.add_argument("--jugadores", type=int, choices=(2, 4), default=4)
     args = ap.parse_args()
     with Pool() as pool:
-        for nombre in RIVALES:
-            res = pool.map(partial(jugar_reparto, rival=nombre,
+        for nombre in tiposDeRival:
+            res = pool.map(partial(jugarReparto, rival=nombre,
                                    mundos=args.mundos,
                                    jugadores=args.jugadores), range(args.repartos))
             medias = [(a[0] + b[0]) / 2 for a, b in res]

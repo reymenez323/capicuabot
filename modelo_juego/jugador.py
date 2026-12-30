@@ -14,41 +14,42 @@ import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from reglas import (DER, FICHAS, IZQ, NOMBRE_LADO, PUNTOS,
-                    JugadaInvalida, Mesa, leer_ficha, rango_salida, texto)
+from reglas import (ladoDer, todasLasFichas, ladoIzq, nombresDeLado,
+                    puntosDeFicha,
+                    JugadaInvalida, Mesa, leerFicha, rangoSalida, texto)
 
 
 # --- Políticas simples: rivales de prueba y jugadores dentro de la simulación
 
-def politica_azar(mesa, mano, legales, rng):
+def politicaAzar(mesa, mano, legales, rng):
     return rng.choice(legales)
 
 
-def politica_bota_gorda(mesa, mano, legales, rng):
+def politicaBotaGorda(mesa, mano, legales, rng):
     """Siempre suelta la ficha de más puntos."""
-    return max(legales, key=lambda m: PUNTOS[m[0]] + rng.random())
+    return max(legales, key=lambda m: puntosDeFicha[m[0]] + rng.random())
 
 
 def valorar(mesa, mano, legales):
     """Valor de cada jugada: soltar puntos y dobles, y dejar extremos propios."""
     lleva = [0] * 7
     for f in mano:
-        a, b = FICHAS[f]
+        a, b = todasLasFichas[f]
         lleva[a] += 1
         if a != b:
             lleva[b] += 1
-    rival = mesa.no_tiene[(mesa.turno + 1) % mesa.n]
-    companero = mesa.no_tiene[(mesa.turno + 2) % 4] if mesa.n == 4 else 0
+    rival = mesa.noTiene[(mesa.turno + 1) % mesa.n]
+    companero = mesa.noTiene[(mesa.turno + 2) % 4] if mesa.n == 4 else 0
     valores = []
     for f, lado in legales:
-        a, b = FICHAS[f]
+        a, b = todasLasFichas[f]
         if mesa.izq < 0:
             e1, e2 = a, b
         else:
-            tocado, e2 = ((mesa.izq, mesa.der) if lado == IZQ
+            tocado, e2 = ((mesa.izq, mesa.der) if lado == ladoIzq
                           else (mesa.der, mesa.izq))
             e1 = b if a == tocado else a
-        valor = PUNTOS[f] * 0.5 + (4 if a == b else 0)
+        valor = puntosDeFicha[f] * 0.5 + (4 if a == b else 0)
         # Fichas propias que seguirían sirviendo (sin contar la que sale).
         valor += 1.5 * (lleva[e1] - (e1 == a or e1 == b))
         if e2 != e1:
@@ -61,19 +62,19 @@ def valorar(mesa, mano, legales):
     return valores
 
 
-def politica_heuristica(mesa, mano, legales, rng):
+def politicaHeuristica(mesa, mano, legales, rng):
     """Juega lo mejor valorado, con un poco de azar."""
     if len(legales) == 1:
         return legales[0]
-    mejor, mejor_valor = None, -1e9
+    mejor, mejorValor = None, -1e9
     for jugada, valor in zip(legales, valorar(mesa, mano, legales)):
         valor += rng.random() * 2
-        if valor > mejor_valor:
-            mejor, mejor_valor = jugada, valor
+        if valor > mejorValor:
+            mejor, mejorValor = jugada, valor
     return mejor
 
 
-def terminar_mano(mesa, manos, politicas, rng, pozo=()):
+def terminarMano(mesa, manos, politicas, rng, pozo=()):
     """Juega hasta el final modificando `mesa`, `manos` y `pozo`."""
     while not mesa.terminada:
         j = mesa.turno
@@ -138,7 +139,7 @@ class Repartidor:
 
 
 def _bits(f):
-    a, b = FICHAS[f]
+    a, b = todasLasFichas[f]
     return (1 << a) | (1 << b)
 
 
@@ -146,11 +147,11 @@ def _quitar(libres, k):
     return libres[:k] + (libres[k] - 1,) + libres[k + 1:]
 
 
-# Cuánto se confía en que los demás juegan con lógica. Más TEMPERATURA o más
-# DESPISTE significan sacar conclusiones más prudentes de cada jugada.
-TEMPERATURA = 3.0
-DESPISTE = 0.15
-CANDIDATOS = 4  # repartos que se examinan por cada uno que se simula
+# Cuánto se confía en que los demás juegan con lógica. Más temperatura o más
+# despiste significan sacar conclusiones más prudentes de cada jugada.
+temperatura = 3.0
+despiste = 0.15
+candidatosPorReparto = 4  # repartos que se examinan por cada uno que se simula
 
 
 @dataclass
@@ -166,7 +167,7 @@ class Suceso:
     """Un turno de otro jugador. `lote` es el número de robo si robó."""
     mesa: Mesa  # antes de jugar
     ficha: int = None
-    lado: int = IZQ
+    lado: int = ladoIzq
     lote: int = None
 
 
@@ -192,9 +193,9 @@ def verosimilitud(reparto, historial):
             continue
         valores = valorar(mesa, mano, legales)
         tope = max(valores)
-        exps = [math.exp((v - tope) / TEMPERATURA) for v in valores]
+        exps = [math.exp((v - tope) / temperatura) for v in valores]
         p = exps[legales.index((s.ficha, s.lado))] / sum(exps)
-        peso *= DESPISTE / len(legales) + (1 - DESPISTE) * p
+        peso *= despiste / len(legales) + (1 - despiste) * p
     return peso
 
 
@@ -232,18 +233,18 @@ class Robot:
     ese número fijo de repartos en lugar del tiempo.
     """
 
-    def __init__(self, puesto, mano, salidor, primera_mano=False, reglas=None,
+    def __init__(self, puesto, mano, salidor, primeraMano=False, reglas=None,
                  tiempo=2.0, mundos=None, semilla=None,
-                 inferir=True, jugadores=4, ficha_salida=(6, 6)):
+                 inferir=True, jugadores=4, fichaSalida=(6, 6)):
         self.puesto = puesto
-        self.mano = [leer_ficha(f) for f in mano]
+        self.mano = [leerFicha(f) for f in mano]
         if len(set(self.mano)) != 7:
             raise JugadaInvalida("La mano debe tener 7 fichas distintas")
-        salida = leer_ficha(ficha_salida)
-        if primera_mano and (salida in self.mano) != (salidor == puesto):
+        salida = leerFicha(fichaSalida)
+        if primeraMano and (salida in self.mano) != (salidor == puesto):
             raise JugadaInvalida(
                 f"En la primera mano sale quien tiene el {texto(salida)}")
-        self.mesa = Mesa(salidor, primera_mano, reglas, jugadores, salida)
+        self.mesa = Mesa(salidor, primeraMano, reglas, jugadores, salida)
         self.tiempo = tiempo
         self.mundos = mundos
         self.rng = random.Random(semilla)
@@ -252,45 +253,45 @@ class Robot:
         # Solo con 2 jugadores:
         self.robos = 0  # fichas robadas por el rival en su turno actual
         self.lotes = []  # por cada turno robando: (cuántas no servían, máscara)
-        self.de_su_mano = []  # (ficha jugada, cuántos lotes había entonces)
+        self.deSuMano = []  # (ficha jugada, cuántos lotes había entonces)
         # En la primera mano nadie tiene una ficha mejor que la de salida.
-        self.rango_maximo = rango_salida(salida) if primera_mano else None
+        self.rangoMaximo = rangoSalida(salida) if primeraMano else None
 
     @property
-    def es_mi_turno(self):
+    def esMiTurno(self):
         return not self.mesa.terminada and self.mesa.turno == self.puesto
 
-    def registrar_jugada(self, ficha, lado="izquierda"):
+    def registrarJugada(self, ficha, lado="izquierda"):
         """Anota la ficha que puso el jugador en turno (también la propia)."""
-        f = leer_ficha(ficha)
-        if lado not in NOMBRE_LADO:
+        f = leerFicha(ficha)
+        if lado not in nombresDeLado:
             raise JugadaInvalida(f"Lado desconocido: {lado!r}")
-        if self.es_mi_turno and f not in self.mano:
+        if self.esMiTurno and f not in self.mano:
             raise JugadaInvalida(f"El robot no tiene la ficha {texto(f)}")
-        if not self.es_mi_turno and f in self.mano:
+        if not self.esMiTurno and f in self.mano:
             raise JugadaInvalida(f"La ficha {texto(f)} la tiene el robot")
-        propia = self.es_mi_turno
+        propia = self.esMiTurno
         antes = self.mesa.copia()
-        n_lado = NOMBRE_LADO.index(lado)
-        self.mesa.jugar(f, n_lado)
+        nLado = nombresDeLado.index(lado)
+        self.mesa.jugar(f, nLado)
         if propia:
             self.mano.remove(f)
         else:
             # Con extremos iguales (o mesa vacía) ambos lados son la misma jugada.
             if self.robos:
                 # Jugó la última que robó; las anteriores no le servían.
-                self._cerrar_robo(antes, self.robos - 1)
+                self._cerrarRobo(antes, self.robos - 1)
                 return
-            self.de_su_mano.append((f, len(self.lotes)))
+            self.deSuMano.append((f, len(self.lotes)))
             self.historial.append(Suceso(
-                antes, f, IZQ if antes.izq == antes.der else n_lado))
+                antes, f, ladoIzq if antes.izq == antes.der else nLado))
 
-    def registrar_robo(self, ficha=None):
+    def registrarRobo(self, ficha=None):
         """Anota que el jugador en turno robó una ficha del pozo.
 
         La ficha solo se indica si la robó el robot; la del rival no se ve.
         """
-        if not self.es_mi_turno:
+        if not self.esMiTurno:
             self.mesa.robar()
             self.robos += 1
             return
@@ -298,23 +299,23 @@ class Robot:
             raise JugadaInvalida("El robot no puede robar: tiene jugada")
         if ficha is None:
             raise JugadaInvalida("Hay que indicar qué ficha robó el robot")
-        f = leer_ficha(ficha)
+        f = leerFicha(ficha)
         if f in self.mano or f in self.mesa.jugadas:
             raise JugadaInvalida(f"La ficha {texto(f)} no estaba en el pozo")
         self.mesa.robar()
         self.mano.append(f)
 
-    def registrar_pase(self):
+    def registrarPase(self):
         """Anota que el jugador en turno pasó."""
-        if self.es_mi_turno and self.mesa.legales(self.mano):
+        if self.esMiTurno and self.mesa.legales(self.mano):
             raise JugadaInvalida("El robot no puede pasar: tiene jugada")
-        propio = self.es_mi_turno
+        propio = self.esMiTurno
         antes = self.mesa.copia()
         self.mesa.pasar()
         if self.mesa.n == 2 and not propio:
-            self._cerrar_robo(antes, self.robos)
+            self._cerrarRobo(antes, self.robos)
 
-    def _cerrar_robo(self, antes, inservibles):
+    def _cerrarRobo(self, antes, inservibles):
         """El rival no podía jugar: ni su mano ni lo robado le servían."""
         mascara = (1 << antes.izq) | (1 << antes.der)
         self.historial.append(Suceso(antes, lote=len(self.lotes)))
@@ -328,7 +329,7 @@ class Robot:
         if mesa.n == 4:
             otros = [j for j in range(4) if j != self.puesto]
             permitidos = [tuple(k for k, j in enumerate(otros)
-                                if not mesa.no_tiene[j] & _bits(f))
+                                if not mesa.noTiene[j] & _bits(f))
                           for f in ocultas]
             return Repartidor(ocultas, permitidos,
                               [mesa.cuentas[j] for j in otros])
@@ -340,8 +341,8 @@ class Robot:
             raise JugadaInvalida("El rival está robando: falta su jugada")
         ultimo = len(self.lotes)
         permitidos = []
-        fichas = ocultas + [f for f, _ in self.de_su_mano]
-        momentos = [ultimo] * len(ocultas) + [m for _, m in self.de_su_mano]
+        fichas = ocultas + [f for f, _ in self.deSuMano]
+        momentos = [ultimo] * len(ocultas) + [m for _, m in self.deSuMano]
         for i, (f, momento) in enumerate(zip(fichas, momentos)):
             grupos = [ultimo + 1] if i < len(ocultas) else []
             # Estuvo en su mano hasta `momento`: no servía en ningún robo
@@ -349,8 +350,8 @@ class Robot:
             for g in range(momento, -1, -1):
                 if g and self.lotes[g - 1][1] & _bits(f):
                     break  # con ella no habría tenido que robar
-                if g == 0 and self.rango_maximo is not None \
-                        and rango_salida(f) > self.rango_maximo:
+                if g == 0 and self.rangoMaximo is not None \
+                        and rangoSalida(f) > self.rangoMaximo:
                     break  # habría salido con ella
                 if g == 0 or self.lotes[g - 1][0]:
                     grupos.append(g)
@@ -377,11 +378,11 @@ class Robot:
         """n repartos; salen más los que mejor explican lo jugado."""
         if not self.inferir or not self.historial:
             return [self._repartir(repartidor) for _ in range(n)]
-        candidatos = [self._repartir(repartidor) for _ in range(n * CANDIDATOS)]
+        candidatos = [self._repartir(repartidor) for _ in range(n * candidatosPorReparto)]
         pesos = [verosimilitud(r, self.historial) for r in candidatos]
         return self.rng.choices(candidatos, pesos, k=n)
 
-    def repartos_posibles(self):
+    def repartosPosibles(self):
         """Cuántos repartos de las fichas ocultas siguen siendo posibles.
 
         Con 2 jugadores también distingue en qué robo llegó cada ficha.
@@ -407,12 +408,12 @@ class Robot:
                 for f in fichas:
                     fila = suma.setdefault(f, {k: 0.0 for k, _ in lugares})
                     fila[lugar] += peso
-        return {FICHAS[f][::-1]: {j: p / total for j, p in suma[f].items()}
+        return {todasLasFichas[f][::-1]: {j: p / total for j, p in suma[f].items()}
                 for f in sorted(suma)}
 
     def decidir(self):
         """Devuelve la mejor jugada. No la aplica: hay que registrarla."""
-        if not self.es_mi_turno:
+        if not self.esMiTurno:
             raise JugadaInvalida("No es el turno del robot")
         mesa = self.mesa
         legales = mesa.legales(self.mano)
@@ -425,7 +426,7 @@ class Robot:
             return self._decision(legales[0], 0, [])
 
         repartidor = self._repartidor()
-        politicas = [politica_heuristica] * mesa.n
+        politicas = [politicaHeuristica] * mesa.n
         pareja = self.puesto % 2
         puntos = [0] * len(legales)
         ganadas = [0] * len(legales)
@@ -442,22 +443,22 @@ class Robot:
                 manos[self.puesto] = [x for x in self.mano if x != f]
                 copia = mesa.copia()
                 copia.jugar(f, lado)
-                ganador, p = terminar_mano(copia, manos, politicas, self.rng,
-                                           reparto.pozo[:])
+                ganador, p = terminarMano(copia, manos, politicas, self.rng,
+                                          reparto.pozo[:])
                 puntos[i] += p[pareja] - p[1 - pareja]
                 ganadas[i] += ganador == pareja
             n += 1
 
         orden = sorted(range(len(legales)), key=lambda i: -puntos[i])
-        opciones = [(FICHAS[legales[i][0]][::-1],
-                     None if mesa.izq < 0 else NOMBRE_LADO[legales[i][1]],
+        opciones = [(todasLasFichas[legales[i][0]][::-1],
+                     None if mesa.izq < 0 else nombresDeLado[legales[i][1]],
                      puntos[i] / n, ganadas[i] / n) for i in orden]
         return self._decision(legales[orden[0]], n * len(legales), opciones)
 
     def _decision(self, jugada, simulaciones, opciones):
         f, lado = jugada
-        ficha = FICHAS[f][::-1]
+        ficha = todasLasFichas[f][::-1]
         if self.mesa.izq < 0:
             return Decision(ficha, None, None, simulaciones, opciones)
-        conecta = self.mesa.der if lado == DER else self.mesa.izq
-        return Decision(ficha, NOMBRE_LADO[lado], conecta, simulaciones, opciones)
+        conecta = self.mesa.der if lado == ladoDer else self.mesa.izq
+        return Decision(ficha, nombresDeLado[lado], conecta, simulaciones, opciones)

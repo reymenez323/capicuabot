@@ -20,19 +20,19 @@ Motor motores[] = {
   {"codo",   11, 12, 25, 8,  5, false, false, 0},
 };
 
-const int ACTIVAR = LOW;
-const int DESACTIVAR = HIGH;
+const int nivelActivar = LOW;
+const int nivelDesactivar = HIGH;
 
-const int PASOS_POR_VUELTA_MOTOR = 200;
-const long LIMITE_PASOS = 10000;
-const int VELOCIDAD_MINIMA = 20;
-const int VELOCIDAD_MAXIMA = 2000;
-const int PASOS_DE_RAMPA = 100;
+const int pasosPorVueltaMotor = 200;
+const long limitePasos = 10000;
+const int velocidadMinima = 20;
+const int velocidadMaxima = 2000;
+const int pasosDeRampaMaximos = 100;
 
 int velocidad = 400;  // pasos por segundo
 
-const int PIN_MUNECA = 44;
-const int MS_POR_GRADO_MUNECA = 15;
+const int pinMuneca = 44;
+const int msPorGradoMuneca = 15;
 
 Servo muneca;
 int anguloMuneca = 90;
@@ -47,22 +47,22 @@ Motor *buscarMotor(String nombre) {
 }
 
 void activar(Motor &motor) {
-  digitalWrite(motor.pinEnable, ACTIVAR);
+  digitalWrite(motor.pinEnable, nivelActivar);
   motor.activado = true;
 }
 
 void desactivar(Motor &motor) {
-  digitalWrite(motor.pinEnable, DESACTIVAR);
+  digitalWrite(motor.pinEnable, nivelDesactivar);
   motor.activado = false;
 }
 
 long gradosAPasos(Motor &motor, float grados) {
-  float pasosPorVuelta = PASOS_POR_VUELTA_MOTOR * motor.micropasos * motor.reduccion;
+  float pasosPorVuelta = pasosPorVueltaMotor * motor.micropasos * motor.reduccion;
   return round(grados * pasosPorVuelta / 360.0);
 }
 
 float pasosAGrados(Motor &motor, long pasos) {
-  float pasosPorVuelta = PASOS_POR_VUELTA_MOTOR * motor.micropasos * motor.reduccion;
+  float pasosPorVuelta = pasosPorVueltaMotor * motor.micropasos * motor.reduccion;
   return pasos * 360.0 / pasosPorVuelta;
 }
 
@@ -76,7 +76,7 @@ void esperar(long microsegundos) {
 // Arranca y frena despacio para que el motor no pierda pasos
 long tiempoEntrePasos(long numeroDePaso, long totalDePasos) {
   long tiempoFinal = 1000000L / velocidad;
-  long pasosDeRampa = min((long)PASOS_DE_RAMPA, totalDePasos / 2);
+  long pasosDeRampa = min((long)pasosDeRampaMaximos, totalDePasos / 2);
   long distanciaAlExtremo = min(numeroDePaso, totalDePasos - 1 - numeroDePaso);
 
   if (distanciaAlExtremo >= pasosDeRampa) {
@@ -100,8 +100,8 @@ void mover(Motor &motor, long pasos) {
   if (pasos == 0) {
     return;
   }
-  if (abs(pasos) > LIMITE_PASOS) {
-    Serial.println("Movimiento muy largo. El maximo es " + String(LIMITE_PASOS) + " pasos.");
+  if (abs(pasos) > limitePasos) {
+    Serial.println("Movimiento muy largo. El maximo es " + String(limitePasos) + " pasos.");
     return;
   }
 
@@ -137,7 +137,7 @@ void mover(Motor &motor, long pasos) {
 
 void activarMuneca() {
   muneca.write(anguloMuneca);
-  muneca.attach(PIN_MUNECA);
+  muneca.attach(pinMuneca);
 }
 
 void desactivarMuneca() {
@@ -158,7 +158,7 @@ void moverMuneca(int destino) {
     }
     anguloMuneca += (destino > anguloMuneca) ? 1 : -1;
     muneca.write(anguloMuneca);
-    delay(MS_POR_GRADO_MUNECA);
+    delay(msPorGradoMuneca);
   }
   Serial.println("muneca: " + String(anguloMuneca) + " grados");
 }
@@ -240,9 +240,9 @@ void ejecutar(String linea) {
     }
   } else if (comando == "velocidad") {
     int nueva = primero.toInt();
-    if (nueva < VELOCIDAD_MINIMA || nueva > VELOCIDAD_MAXIMA) {
-      Serial.println("La velocidad va de " + String(VELOCIDAD_MINIMA) + " a " +
-                     String(VELOCIDAD_MAXIMA) + " pasos/s.");
+    if (nueva < velocidadMinima || nueva > velocidadMaxima) {
+      Serial.println("La velocidad va de " + String(velocidadMinima) + " a " +
+                     String(velocidadMaxima) + " pasos/s.");
     } else {
       velocidad = nueva;
       Serial.println("Velocidad: " + String(velocidad) + " pasos/s");
@@ -268,7 +268,7 @@ void ejecutar(String linea) {
 
 void setup() {
   for (Motor &motor : motores) {
-    digitalWrite(motor.pinEnable, DESACTIVAR);
+    digitalWrite(motor.pinEnable, nivelDesactivar);
     pinMode(motor.pinEnable, OUTPUT);
 
     pinMode(motor.pinDir, OUTPUT);

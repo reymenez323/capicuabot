@@ -6,38 +6,38 @@
 // En milimetros y grados, por ejemplo: 150 0 50 0
 
 // ----- Medidas del brazo en mm -----
-const float L1 = 97.37;       // altura del hombro
-const float L2 = 150;         // hombro a codo
-const float L3 = 90;          // codo a muneca
-const float GRIPPER = 145.44; // muneca a punta de los dedos
+const float alturaHombro = 97.37;   // L1, altura del hombro
+const float eslabon1 = 150;         // L2, hombro a codo
+const float eslabon2 = 90;          // L3, codo a muneca
+const float largoGripper = 145.44;  // muneca a punta de los dedos
 
 // ----- Motores, en orden: cadera, hombro, codo -----
-const int DIR[3] = {7, 9, 11};
-const int PASO[3] = {8, 10, 12};
-const int ENABLE[3] = {23, 24, 25};
-const int SWITCH[3] = {2, 3, 4};
-const int REDUCCION[3] = {4, 20, 5};
-const int PASOS_POR_VUELTA = 1600;  // del motor: 200 pasos con micropaso de 1/8
+const int pinDir[3] = {7, 9, 11};
+const int pinPaso[3] = {8, 10, 12};
+const int pinEnable[3] = {23, 24, 25};
+const int pinSwitch[3] = {2, 3, 4};
+const int reduccion[3] = {4, 20, 5};
+const int pasosPorVuelta = 1600;  // del motor: 200 pasos con micropaso de 1/8
 
-const int HACIA_SWITCH[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercarse al switch
+const int nivelHaciaSwitch[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercarse al switch
 
 // El switch no esta en el cero de las coordenadas. Este es el angulo
 // de las ecuaciones que tiene cada eje cuando toca su switch
-const float ANGULO_EN_SWITCH[3] = {0, -94, 96};
-const int SENTIDO[3] = {1, 1, -1};               // -1 si el angulo baja al alejarse del switch
-const int RECORRIDO[3] = {90, 120, 96};          // grados que puede girar desde el switch
-const float ANGULO_MUNECA_0 = 0;                 // la ficha queda en la direccion del brazo
-const int SENTIDO_MUNECA = -1;                   // gira en sentido horario
+const float anguloEnSwitch[3] = {0, -94, 96};
+const int sentido[3] = {1, 1, -1};       // -1 si el angulo baja al alejarse del switch
+const int recorrido[3] = {90, 120, 96};  // grados que puede girar desde el switch
+const float anguloMuneca0 = 0;           // la ficha queda en la direccion del brazo
+const int sentidoMuneca = -1;            // gira en sentido horario
 
 // ----- Servos -----
-const int MUNECA_0 = 10;
-const int MUNECA_90 = 105;
-const int DEDOS_CERRADOS = 0;
-const int DEDOS_ABIERTOS = 25;
-const int DEDOS_AGARRE = 8;
+const int muneca0 = 10;
+const int muneca90 = 105;
+const int dedosCerrados = 0;
+const int dedosAbiertos = 25;
+const int dedosAgarre = 8;
 
-const int LENTO = 100;  // pasos por segundo
-const int RAPIDO = 400;
+const int velocidadLenta = 100;  // pasos por segundo
+const int velocidadRapida = 400;
 
 Servo muneca;
 Servo dedos;
@@ -50,15 +50,15 @@ bool parar() {
 }
 
 long gradosAPasos(int i, float grados) {
-  return round(grados * PASOS_POR_VUELTA * REDUCCION[i] / 360);
+  return round(grados * pasosPorVuelta * reduccion[i] / 360);
 }
 
 void darPaso(int i, bool haciaSwitch) {
-  digitalWrite(DIR[i], haciaSwitch ? HACIA_SWITCH[i] : !HACIA_SWITCH[i]);
+  digitalWrite(pinDir[i], haciaSwitch ? nivelHaciaSwitch[i] : !nivelHaciaSwitch[i]);
   delayMicroseconds(10);
-  digitalWrite(PASO[i], HIGH);
+  digitalWrite(pinPaso[i], HIGH);
   delayMicroseconds(10);
-  digitalWrite(PASO[i], LOW);
+  digitalWrite(pinPaso[i], LOW);
   posicion[i] += haciaSwitch ? -1 : 1;
 }
 
@@ -69,7 +69,7 @@ void esperar(int velocidad) {
 // Se lee varias veces por el ruido de los motores
 bool tocaSwitch(int i) {
   for (int n = 0; n < 5; n++) {
-    if (digitalRead(SWITCH[i]) == HIGH) return false;
+    if (digitalRead(pinSwitch[i]) == HIGH) return false;
     delayMicroseconds(100);
   }
   return true;
@@ -94,7 +94,7 @@ bool alejar(int i) {
     else extra--;
     if (maximo == 0 || parar()) return false;
     darPaso(i, false);
-    esperar(RAPIDO);
+    esperar(velocidadRapida);
   }
   return true;
 }
@@ -102,16 +102,16 @@ bool alejar(int i) {
 // Toca el switch rapido, se aleja y lo toca otra vez lento
 bool ceroDe(int i) {
   if (tocaSwitch(i) && !alejar(i)) return false;
-  if (!acercar(i, RECORRIDO[i], RAPIDO)) return false;
+  if (!acercar(i, recorrido[i], velocidadRapida)) return false;
   if (!alejar(i)) return false;
-  if (!acercar(i, 70, LENTO)) return false;
+  if (!acercar(i, 70, velocidadLenta)) return false;
   posicion[i] = 0;
   return true;
 }
 
 void hacerCero() {
   ceroHecho = false;
-  for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], LOW);
+  for (int i = 0; i < 3; i++) digitalWrite(pinEnable[i], LOW);
   delay(5);
 
   // Primero hombro y codo, para girar la cadera con el brazo recogido
@@ -122,7 +122,7 @@ void hacerCero() {
   }
 
   if (!muneca.attached()) {
-    muneca.write(MUNECA_0);
+    muneca.write(muneca0);
     muneca.attach(44);
   }
   Serial.println("LISTO");
@@ -141,7 +141,7 @@ bool moverServo(Servo &servo, int destino) {
 
 void moverDedos(int destino) {
   if (!dedos.attached()) {
-    dedos.write(DEDOS_CERRADOS);
+    dedos.write(dedosCerrados);
     dedos.attach(6);
   }
   Serial.println(moverServo(dedos, destino) ? "LISTO" : "ERROR: detenido");
@@ -150,14 +150,14 @@ void moverDedos(int destino) {
 // Cinematica inversa. Devuelve false si el brazo no llega
 bool calcularAngulos(float x, float y, float z, float q[3]) {
   float r = sqrt(x * x + y * y);
-  float h = L1 - (z + GRIPPER);
+  float h = alturaHombro - (z + largoGripper);
 
-  float cosQ3 = (r * r + h * h - L2 * L2 - L3 * L3) / (2 * L2 * L3);
+  float cosQ3 = (r * r + h * h - eslabon1 * eslabon1 - eslabon2 * eslabon2) / (2 * eslabon1 * eslabon2);
   if (cosQ3 < -1 || cosQ3 > 1) return false;
   float senQ3 = sqrt(1 - cosQ3 * cosQ3);
 
   q[0] = degrees(atan2(y, x));
-  q[1] = degrees(atan2(h, r) - atan2(L3 * senQ3, L2 + L3 * cosQ3));
+  q[1] = degrees(atan2(h, r) - atan2(eslabon2 * senQ3, eslabon1 + eslabon2 * cosQ3));
   q[2] = degrees(atan2(senQ3, cosQ3));
   return true;
 }
@@ -193,7 +193,7 @@ bool moverMotores(long destino[3]) {
       }
     }
     // Arranca y frena suave para que el gripper no se balancee
-    esperar(min(LENTO + min(n, total - n), RAPIDO));
+    esperar(min(velocidadLenta + min(n, total - n), velocidadRapida));
   }
   return true;
 }
@@ -214,8 +214,8 @@ void irAlPunto(float x, float y, float z, float giro) {
   }
 
   for (int i = 0; i < 3; i++) {
-    float grados = normalizar((q[i] - ANGULO_EN_SWITCH[i]) * SENTIDO[i]);
-    if (grados > RECORRIDO[i] + 0.5) {
+    float grados = normalizar((q[i] - anguloEnSwitch[i]) * sentido[i]);
+    if (grados > recorrido[i] + 0.5) {
       Serial.println("ERROR: fuera del recorrido");
       return;
     }
@@ -223,13 +223,13 @@ void irAlPunto(float x, float y, float z, float giro) {
   }
 
   // La muneca compensa lo que gira la cadera
-  float gradosMuneca = normalizar((giro - q[0] - ANGULO_MUNECA_0) * SENTIDO_MUNECA);
+  float gradosMuneca = normalizar((giro - q[0] - anguloMuneca0) * sentidoMuneca);
   if (gradosMuneca > 90.5) {
     Serial.println("ERROR: la muneca no llega a ese giro");
     return;
   }
 
-  int destinoMuneca = round(MUNECA_0 + gradosMuneca * (MUNECA_90 - MUNECA_0) / 90);
+  int destinoMuneca = round(muneca0 + gradosMuneca * (muneca90 - muneca0) / 90);
   bool llego = moverServo(muneca, destinoMuneca) && moverMotores(destino);
   Serial.println(llego ? "LISTO" : "ERROR: detenido");
 }
@@ -241,7 +241,7 @@ void irAlInicio() {
     return;
   }
   long destino[3] = {0, 0, 0};
-  bool llego = moverMotores(destino) && moverServo(muneca, MUNECA_0);
+  bool llego = moverMotores(destino) && moverServo(muneca, muneca0);
   Serial.println(llego ? "LISTO" : "ERROR: detenido");
 }
 
@@ -254,19 +254,19 @@ void mostrarPosicion() {
 
   float q[3];
   for (int i = 0; i < 3; i++) {
-    float girado = posicion[i] * 360.0 / PASOS_POR_VUELTA / REDUCCION[i];
-    q[i] = ANGULO_EN_SWITCH[i] + SENTIDO[i] * girado;
+    float girado = posicion[i] * 360.0 / pasosPorVuelta / reduccion[i];
+    q[i] = anguloEnSwitch[i] + sentido[i] * girado;
   }
-  float giradoMuneca = (muneca.read() - MUNECA_0) * 90.0 / (MUNECA_90 - MUNECA_0);
-  float q4 = ANGULO_MUNECA_0 + SENTIDO_MUNECA * giradoMuneca;
+  float giradoMuneca = (muneca.read() - muneca0) * 90.0 / (muneca90 - muneca0);
+  float q4 = anguloMuneca0 + sentidoMuneca * giradoMuneca;
 
   float hombro = radians(q[1]);
   float codo = radians(q[1] + q[2]);
-  float r = L2 * cos(hombro) + L3 * cos(codo);
+  float r = eslabon1 * cos(hombro) + eslabon2 * cos(codo);
 
   float x = r * cos(radians(q[0]));
   float y = r * sin(radians(q[0]));
-  float z = L1 - L2 * sin(hombro) - L3 * sin(codo) - GRIPPER;
+  float z = alturaHombro - eslabon1 * sin(hombro) - eslabon2 * sin(codo) - largoGripper;
   float giro = q[0] + q4;
 
   Serial.println(String(x) + " " + String(y) + " " + String(z) + " " + String(giro));
@@ -291,11 +291,11 @@ void leerPunto(String linea) {
 
 void setup() {
   for (int i = 0; i < 3; i++) {
-    digitalWrite(ENABLE[i], HIGH);  // HIGH deja el motor suelto
-    pinMode(ENABLE[i], OUTPUT);
-    pinMode(DIR[i], OUTPUT);
-    pinMode(PASO[i], OUTPUT);
-    pinMode(SWITCH[i], INPUT_PULLUP);
+    digitalWrite(pinEnable[i], HIGH);  // HIGH deja el motor suelto
+    pinMode(pinEnable[i], OUTPUT);
+    pinMode(pinDir[i], OUTPUT);
+    pinMode(pinPaso[i], OUTPUT);
+    pinMode(pinSwitch[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
   Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, soltar, parar, o un punto: x y z giro");
@@ -314,13 +314,13 @@ void loop() {
   } else if (linea == "donde") {
     mostrarPosicion();
   } else if (linea == "abrir") {
-    moverDedos(DEDOS_ABIERTOS);
+    moverDedos(dedosAbiertos);
   } else if (linea == "cerrar") {
-    moverDedos(DEDOS_CERRADOS);
+    moverDedos(dedosCerrados);
   } else if (linea == "agarrar") {
-    moverDedos(DEDOS_AGARRE);
+    moverDedos(dedosAgarre);
   } else if (linea == "soltar") {
-    for (int i = 0; i < 3; i++) digitalWrite(ENABLE[i], HIGH);
+    for (int i = 0; i < 3; i++) digitalWrite(pinEnable[i], HIGH);
     ceroHecho = false;
     Serial.println("LISTO");
   } else if (linea != "parar") {

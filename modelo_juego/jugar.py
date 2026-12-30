@@ -5,39 +5,40 @@
 import random
 
 from jugador import Robot
-from reglas import (FICHAS, NOMBRE_LADO, PUNTOS, JugadaInvalida, Mesa,
-                    leer_ficha, quien_sale, texto)
+from reglas import (todasLasFichas, nombresDeLado, puntosDeFicha,
+                    JugadaInvalida, Mesa,
+                    leerFicha, quienSale, texto)
 
-META = 200  # puntos para ganar la partida
-TIEMPO = 2.0  # segundos que piensa el modelo en cada jugada
-LADOS = {"i": "izquierda", "d": "derecha"}
-AYUDA = "Escribe la ficha y el lado: '64 d' (derecha) o '64 i' (izquierda)."
+metaDePuntos = 200  # puntos para ganar la partida
+tiempoPorJugada = 2.0  # segundos que piensa el modelo en cada jugada
+ladosPorLetra = {"i": "izquierda", "d": "derecha"}
+textoDeAyuda = "Escribe la ficha y el lado: '64 d' (derecha) o '64 i' (izquierda)."
 
 
-def leer_jugada(mesa, entrada):
+def leerJugada(mesa, entrada):
     """Convierte '64 d' en (ficha, lado). El lado sobra si solo hay uno."""
     partes = entrada.lower().split()
     if not partes:
-        raise JugadaInvalida(AYUDA)
-    f = leer_ficha(partes[0])
+        raise JugadaInvalida(textoDeAyuda)
+    f = leerFicha(partes[0])
     if len(partes) > 1:
-        lado = LADOS.get(partes[1][0])
+        lado = ladosPorLetra.get(partes[1][0])
         if lado is None:
-            raise JugadaInvalida(AYUDA)
-        return f, NOMBRE_LADO.index(lado)
-    if mesa.izq != mesa.der and {mesa.izq, mesa.der} <= set(FICHAS[f]):
+            raise JugadaInvalida(textoDeAyuda)
+        return f, nombresDeLado.index(lado)
+    if mesa.izq != mesa.der and {mesa.izq, mesa.der} <= set(todasLasFichas[f]):
         raise JugadaInvalida("Encaja en ambos lados: añade i o d")
-    return f, int(mesa.izq not in FICHAS[f] and mesa.izq != mesa.der
-                  and mesa.der in FICHAS[f])
+    return f, int(mesa.izq not in todasLasFichas[f] and mesa.izq != mesa.der
+                  and mesa.der in todasLasFichas[f])
 
 
-def nombre_lado(lado):
-    return NOMBRE_LADO[lado]
+def nombreLado(lado):
+    return nombresDeLado[lado]
 
 
 # --- Partida contra el modelo: la computadora reparte
 
-def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
+def jugarMano(n, salidor, primera, tiempo=tiempoPorJugada):
     """Una mano; tú eres el puesto 0. Devuelve (jugador que ganó, puntos)."""
     nombres = (["Tú", "Rival 1", "Tu compañero", "Rival 2"] if n == 4
                else ["Tú", "El modelo"])
@@ -45,13 +46,13 @@ def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
     random.shuffle(fichas)
     manos = [fichas[i * 7:i * 7 + 7] for i in range(n)]
     pozo = fichas[7 * n:]
-    obligada = leer_ficha("66")
+    obligada = leerFicha("66")
     if primera:
-        salidor, obligada = quien_sale(manos)
-    mesa = Mesa(salidor, primera, jugadores=n, ficha_salida=obligada)
+        salidor, obligada = quienSale(manos)
+    mesa = Mesa(salidor, primera, jugadores=n, fichaSalida=obligada)
     # Cada robot recibe solo su mano; del resto, lo mismo que verías tú.
-    robots = [Robot(j, [FICHAS[f] for f in manos[j]], salidor, primera,
-                    tiempo=tiempo, jugadores=n, ficha_salida=FICHAS[obligada])
+    robots = [Robot(j, [todasLasFichas[f] for f in manos[j]], salidor, primera,
+                    tiempo=tiempo, jugadores=n, fichaSalida=todasLasFichas[obligada])
               for j in range(1, n)]
     sale = "Sales tú" if salidor == 0 else f"Sale {nombres[salidor]}"
     print(f"\n--- Nueva mano. {sale}"
@@ -76,7 +77,7 @@ def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
             manos[j].append(f)
             mesa.robar()
             for r in robots:
-                r.registrar_robo(FICHAS[f] if r.puesto == j else None)
+                r.registrarRobo(todasLasFichas[f] if r.puesto == j else None)
             continue
         if not legales:
             if j == 0:
@@ -85,11 +86,11 @@ def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
                 print(f"{nombres[j]} pasa.")
             mesa.pasar()
             for r in robots:
-                r.registrar_pase()
+                r.registrarPase()
             continue
         if j == 0:
             try:
-                f, lado = leer_jugada(mesa, input("Tu jugada: "))
+                f, lado = leerJugada(mesa, input("Tu jugada: "))
                 if f not in manos[0]:
                     raise JugadaInvalida(f"No tienes la ficha {texto(f)}")
                 mesa.jugar(f, lado)
@@ -98,14 +99,14 @@ def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
                 continue
         else:
             d = robots[j - 1].decidir()
-            f = leer_ficha(d.ficha)
-            lado = NOMBRE_LADO.index(d.lado or "izquierda")
+            f = leerFicha(d.ficha)
+            lado = nombresDeLado.index(d.lado or "izquierda")
             mesa.jugar(f, lado)
             print(f"{nombres[j]} juega {texto(f)}"
                   + (f" por la {d.lado}." if d.lado else "."))
         manos[j].remove(f)
         for r in robots:
-            r.registrar_jugada(FICHAS[f], nombre_lado(lado))
+            r.registrarJugada(todasLasFichas[f], nombreLado(lado))
 
     print("\nMesa:", mesa.dibujo())
     ganador = mesa.ganador(manos)
@@ -118,25 +119,25 @@ def jugar_mano(n, salidor, primera, tiempo=TIEMPO):
         if manos[k]:
             print(f"   Quedaron en la mano de {nombres[k]}:",
                   "  ".join(texto(f) for f in manos[k]),
-                  f"({sum(PUNTOS[f] for f in manos[k])})")
+                  f"({sum(puntosDeFicha[f] for f in manos[k])})")
     print("Ganaste la mano." if ganador == 0
           else f"Gana la mano: {nombres[ganador]}.")
     return ganador, puntos
 
 
-def partida(n, tiempo=TIEMPO):
+def partida(n, tiempo=tiempoPorJugada):
     bandos = (["Tu pareja", "Los rivales"] if n == 4 else ["Tú", "El modelo"])
     if n == 4:
         print("\nTu compañero también es el modelo. Los dos rivales, también.")
-    print(AYUDA, f"Gana quien llegue a {META} puntos.")
+    print(textoDeAyuda, f"Gana quien llegue a {metaDePuntos} puntos.")
     marcador = [0, 0]
     salidor, primera = 0, True
-    while max(marcador) < META:
-        salidor, puntos = jugar_mano(n, salidor, primera, tiempo)
+    while max(marcador) < metaDePuntos:
+        salidor, puntos = jugarMano(n, salidor, primera, tiempo)
         primera = False
         marcador = [a + b for a, b in zip(marcador, puntos)]
         print(f"MARCADOR: {bandos[0]} {marcador[0]} - {bandos[1]} {marcador[1]}")
-        if max(marcador) < META:
+        if max(marcador) < metaDePuntos:
             input("Enter para la siguiente mano: ")
     # Si los bonos hacen que ambos lleguen, gana el que tenga más.
     if marcador[0] == marcador[1]:
@@ -148,7 +149,7 @@ def partida(n, tiempo=TIEMPO):
 
 # --- Asistente: hace el papel que luego tendrá la cámara
 
-def pedir_robot(n, nombres):
+def pedirRobot(n, nombres):
     while True:
         try:
             mano = input("Las 7 fichas del robot (ej. 66 64 53 50 41 22 10): ")
@@ -158,16 +159,16 @@ def pedir_robot(n, nombres):
                 raise ValueError("Puesto desconocido")
             obligada = input("¿Ficha obligada de salida? (ej. 66, Enter si no hay): ")
             return Robot(0, mano.split(), salidor, bool(obligada.strip()),
-                         tiempo=TIEMPO, jugadores=n,
-                         ficha_salida=obligada.strip() or "66")
+                         tiempo=tiempoPorJugada, jugadores=n,
+                         fichaSalida=obligada.strip() or "66")
         except ValueError as e:
             print("  Error:", e)
 
 
-def mostrar_deduccion(robot, nombres):
+def mostrarDeduccion(robot, nombres):
     """Las fichas más probables de cada jugador."""
     prob = robot.probabilidades()
-    print(f"Repartos posibles: {robot.repartos_posibles():,}")
+    print(f"Repartos posibles: {robot.repartosPosibles():,}")
     for j in range(1, len(nombres)):
         orden = sorted(prob, key=lambda f: -prob[f][j])[:robot.mesa.cuentas[j]]
         print(f"   {nombres[j]:<15}", "  ".join(
@@ -177,16 +178,16 @@ def mostrar_deduccion(robot, nombres):
 def asistente(n):
     nombres = (["Robot", "Rival siguiente", "Compañero", "Rival anterior"]
                if n == 4 else ["Robot", "Rival"])
-    robot = pedir_robot(n, nombres)
+    robot = pedirRobot(n, nombres)
     m = robot.mesa
-    print("\n" + AYUDA, "También 'paso'"
+    print("\n" + textoDeAyuda, "También 'paso'"
           + (" o 'robo' (una vez por cada ficha)." if n == 2 else "."))
     while not m.terminada:
         print("\nMesa:", m.dibujo())
         decision = None
         try:
-            if robot.es_mi_turno:
-                mostrar_deduccion(robot, nombres)
+            if robot.esMiTurno:
+                mostrarDeduccion(robot, nombres)
                 decision = robot.decidir()
                 print("ROBOT:", decision)
                 for (a, b), lado, puntos, gana in decision.opciones:
@@ -204,17 +205,17 @@ def asistente(n):
         try:
             if decision and not entrada:
                 if decision.pasa:
-                    robot.registrar_pase()
+                    robot.registrarPase()
                 else:
-                    robot.registrar_jugada(decision.ficha,
-                                           decision.lado or "izquierda")
+                    robot.registrarJugada(decision.ficha,
+                                          decision.lado or "izquierda")
             elif entrada.startswith("robo"):
-                robot.registrar_robo(entrada[4:].strip() or None)
+                robot.registrarRobo(entrada[4:].strip() or None)
             elif entrada == "paso":
-                robot.registrar_pase()
+                robot.registrarPase()
             else:
-                f, lado = leer_jugada(m, entrada)
-                robot.registrar_jugada(FICHAS[f], nombre_lado(lado))
+                f, lado = leerJugada(m, entrada)
+                robot.registrarJugada(todasLasFichas[f], nombreLado(lado))
         except ValueError as e:
             print("  Error:", e)
 

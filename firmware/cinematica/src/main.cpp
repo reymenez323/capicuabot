@@ -66,11 +66,11 @@ void esperar(int velocidad) {
   delayMicroseconds(1000000 / velocidad);
 }
 
-// Se lee varias veces por el ruido de los motores
+// Debe seguir presionado durante 20 ms, para no confundirlo con ruido de los motores
 bool tocaSwitch(int i) {
-  for (int n = 0; n < 5; n++) {
+  for (int n = 0; n < 20; n++) {
     if (digitalRead(pinSwitch[i]) == HIGH) return false;
-    delayMicroseconds(100);
+    delay(1);
   }
   return true;
 }
@@ -90,7 +90,7 @@ bool alejar(int i) {
   long maximo = gradosAPasos(i, 60);
   long extra = gradosAPasos(i, 5);
   while (extra > 0) {
-    if (tocaSwitch(i)) maximo--;
+    if (digitalRead(pinSwitch[i]) == LOW) maximo--;
     else extra--;
     if (maximo == 0 || parar()) return false;
     darPaso(i, false);

@@ -214,9 +214,21 @@ bool moverMotores(long destino[3]) {
   return true;
 }
 
+// Gira cadera, hombro y codo hasta los angulos de las ecuaciones
+void irAAngulos(float q[3]) {
+  if (!ceroHecho) {
+    Serial.println("ERROR: falta hacer cero");
+    return;
+  }
+  long destino[3];
+  for (int i = 0; i < 3; i++) {
+    destino[i] = gradosAPasos(i, (q[i] - anguloEnSwitch[i]) * sentido[i]);
+  }
+  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
+}
+
 void irAlPunto(float x, float y, float z) {
   float q[3];
-  long destino[3];
 
   if (!calcularAngulos(x, y, z, q)) {
     Serial.println("ERROR: el brazo no llega");
@@ -224,16 +236,11 @@ void irAlPunto(float x, float y, float z) {
   }
   Serial.println("cadera " + String(q[0]) + ", hombro " + String(q[1]) + ", codo " + String(q[2]));
 
-  if (!ceroHecho) {
-    Serial.println("ERROR: falta hacer cero");
-    return;
-  }
-
+  // Por el lado mas corto desde el switch
   for (int i = 0; i < 3; i++) {
-    destino[i] = gradosAPasos(i, normalizar((q[i] - anguloEnSwitch[i]) * sentido[i]));
+    q[i] = anguloEnSwitch[i] + normalizar(q[i] - anguloEnSwitch[i]);
   }
-
-  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
+  irAAngulos(q);
 }
 
 bool moverMuneca(int grados) {
@@ -270,6 +277,25 @@ void irAlInicio() {
   Serial.println(llego ? "LISTO" : "ERROR: detenido");
 }
 
+// Angulos actuales segun los pasos dados
+void leerAngulos(float q[3]) {
+  for (int i = 0; i < 3; i++) {
+    float girado = posicion[i] * 360.0 / pasosPorVuelta / reduccion[i];
+    q[i] = anguloEnSwitch[i] + sentido[i] * girado;
+  }
+}
+
+void mostrarAngulos() {
+  if (!ceroHecho) {
+    Serial.println("ERROR: falta hacer cero");
+    return;
+  }
+  float q[3];
+  leerAngulos(q);
+  Serial.println(String(q[0]) + " " + String(q[1]) + " " + String(q[2]) + " " + String(giroMuneca));
+  Serial.println("LISTO");
+}
+
 // Cinematica directa: calcula donde estan los dedos segun los pasos dados
 void mostrarPosicion() {
   if (!ceroHecho) {
@@ -278,10 +304,7 @@ void mostrarPosicion() {
   }
 
   float q[3];
-  for (int i = 0; i < 3; i++) {
-    float girado = posicion[i] * 360.0 / pasosPorVuelta / reduccion[i];
-    q[i] = anguloEnSwitch[i] + sentido[i] * girado;
-  }
+  leerAngulos(q);
 
   float hombro = radians(q[1]);
   float codo = radians(q[1] + q[2]);
@@ -316,7 +339,7 @@ void setup() {
     pinMode(pinSwitch[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
-  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, activar, soltar, parar, girar grados, o un punto: x y z");
+  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, activar, soltar, parar, girar grados, angulos, ejes cadera hombro codo, o un punto: x y z");
 }
 
 void loop() {
@@ -332,6 +355,8 @@ void loop() {
     irAlInicio();
   } else if (linea == "donde") {
     mostrarPosicion();
+  } else if (linea == "angulos") {
+    mostrarAngulos();
   } else if (linea == "abrir") {
     moverDedos(dedosAbiertos);
   } else if (linea == "cerrar") {
@@ -346,6 +371,8 @@ void loop() {
     Serial.println("LISTO");
   } else if (linea.startsWith("girar ") && leerNumeros(linea.substring(6), n, 1)) {
     girarMuneca(round(n[0]));
+  } else if (linea.startsWith("ejes ") && leerNumeros(linea.substring(5), n, 3)) {
+    irAAngulos(n);
   } else if (leerNumeros(linea, n, 3)) {
     irAlPunto(n[0], n[1], n[2]);
   } else if (linea != "parar") {

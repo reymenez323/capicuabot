@@ -78,6 +78,10 @@ Antes de moverse solo comprueba que el brazo llegue. No hay límites por eje ni 
 {"1": {"x": 75.0, "y": 213.48, "z": 26.42, "giro": 105}}
 ```
 
+## Girar cada eje
+
+[`control_brazo/control_ejes.py`](../control_brazo/control_ejes.py) es otro panel, para girar la cadera, el hombro, el codo y la muñeca por separado. Muestra los ángulos de las ecuaciones: en home son 90°, −94° y 96°.
+
 ## Secuencia de pick & place
 
 1. Ir sobre la ficha, a la altura segura, con el gripper abierto.
@@ -115,7 +119,7 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 < LISTO
 ```
 
-Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 180° en sentido horario, en grados enteros. Ir a un punto no la gira. `inicio` la regresa a 0° al final, igual que el primer `cero` después de encender el Arduino. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 180° en sentido horario, en grados enteros. Ir a un punto no la gira. `inicio` la regresa a 0° al final, igual que el primer `cero` después de encender el Arduino. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `ejes cadera hombro codo` gira los tres motores hasta esos ángulos, y `angulos` responde los actuales más el de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

@@ -21,7 +21,7 @@ alcance = 239  # del hombro a la muñeca con el brazo casi estirado (150 + 90)
 gripperBajoHombro = 48.07  # largo del gripper menos la altura del hombro (145.44 - 97.37)
 
 nombresCoordenadas = ["X", "Y", "Z"]
-incrementos = ["0.5", "1", "2", "5", "10", "20"]  # mm
+incrementos = ["0.5", "1", "2", "5", "10", "20"]
 incrementosMuneca = ["1", "5", "10", "15", "45", "90"]  # grados enteros, por ser un servo
 
 
@@ -129,9 +129,12 @@ def guardarFichas(fichas):
 
 
 class Ventana(tk.Tk):
+    titulo = "Control del brazo"
+    unidad = "mm"
+
     def __init__(self, brazo):
         super().__init__()
-        self.title("Control del brazo")
+        self.title(self.titulo)
         self.resizable(False, False)
         self.brazo = brazo
         self.fichas = leerFichas()
@@ -152,7 +155,6 @@ class Ventana(tk.Tk):
             row=4, column=0, columnspan=2, sticky="w")
 
         self.mostrarPosicion()
-        self.mostrarFichas()
         self.protocol("WM_DELETE_WINDOW", self.cerrar)
 
     # --- Partes de la ventana
@@ -177,14 +179,13 @@ class Ventana(tk.Tk):
     def crearMovimientos(self):
         marco = ttk.LabelFrame(self, text="Mover", padding=8)
         marco.grid(row=2, column=0, sticky="n", padx=8, pady=8)
-        pasos = self.crearIncremento(marco, "Paso (mm)", incrementos, self.incremento)
+        pasos = self.crearIncremento(marco, f"Paso ({self.unidad})", incrementos, self.incremento)
         pasos.pack(anchor="w")
         ttk.Entry(pasos, textvariable=self.incremento, width=6).pack(side="left", padx=(6, 0))
 
         flechas = ttk.Frame(marco)
         flechas.pack(pady=10)
-        self.crearCruceta(flechas).pack(side="left")
-        self.crearColumna(flechas, "Z", 2, "▲\nZ+", "▼\nZ−").pack(side="left", padx=(20, 0))
+        self.crearFlechas(flechas)
 
         muneca = ttk.LabelFrame(marco, text="Muñeca", padding=8)
         muneca.pack(fill="x", pady=(0, 8))
@@ -197,6 +198,10 @@ class Ventana(tk.Tk):
         self.crearFila(marco, "Home", ("Hacer home", "cero"), ("Volver al home", "inicio"))
         self.crearFila(marco, "Motores", ("Poner duros", "activar"), ("Soltar", "soltar"))
         self.crearFila(marco, "Dedos", ("Abrir", "abrir"), ("Cerrar", "cerrar"), ("Agarrar", "agarrar"))
+
+    def crearFlechas(self, padre):
+        self.crearCruceta(padre).pack(side="left")
+        self.crearColumna(padre, "Z", 2, "▲\nZ+", "▼\nZ−").pack(side="left", padx=(20, 0))
 
     def crearIncremento(self, padre, texto, valores, variable):
         marco = ttk.Frame(padre)
@@ -251,6 +256,7 @@ class Ventana(tk.Tk):
 
         ttk.Label(marco, text="Guardar anota la posición actual del brazo.").grid(
             row=cantidadFichas + 1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        self.mostrarFichas()
 
     # --- Movimiento. Se hace en otro hilo para que PARAR siempre responda
 

@@ -53,7 +53,7 @@ Antes de guardar una posición, el servo debe mandarse a su 0 físico (`fisico m
 
 ## Ir a un punto
 
-El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve la punta de los dedos a un punto `x y z giro`. Está todo en un solo archivo. El Arduino solo es el controlador del brazo: la computadora decide la jugada y le envía los puntos.
+El proyecto [`firmware/cinematica`](../firmware/cinematica/src/main.cpp) mueve la punta de los dedos a un punto `x y z`. La muñeca no depende del punto: solo gira con su propio comando. Está todo en un solo archivo. El Arduino solo es el controlador del brazo: la computadora decide la jugada y le envía los puntos.
 
 Ecuaciones de la inversa, con `L1` = altura del hombro, `L2` y `L3` = eslabones, y `P` = posición de la muñeca (la punta de los dedos más el largo del gripper en z):
 
@@ -62,7 +62,6 @@ D  = (Px² + Py² + (L1 - Pz)² - L2² - L3²) / (2·L2·L3)
 q1 = atan2(Py, Px)
 q3 = atan2(√(1 - D²), D)
 q2 = atan2(L1 - Pz, √(Px² + Py²)) - atan2(L3·sen(q3), L2 + L3·cos(q3))
-q4 = giro - q1
 ```
 
 `q2` y `q3` aumentan hacia abajo, y la solución siempre es con el codo arriba. Suponen que los ejes de la cadera y del hombro se cruzan; falta confirmarlo en el CAD.
@@ -73,7 +72,7 @@ Antes de moverse comprueba que el brazo llegue y que cada eje quede dentro de su
 
 ## Registrar las 7 fichas
 
-[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y`, `z` y el giro con un incremento, ver las coordenadas y guardar la posición de cada ficha. Las guarda en `control_brazo/fichas.json`:
+[`control_brazo/control.py`](../control_brazo/control.py) es un panel para mover `x`, `y`, `z` y el giro con un incremento, ver las coordenadas y guardar la posición de cada ficha. *Ir* también gira la muñeca al ángulo guardado, cuando ya está encima de la ficha. Las guarda en `control_brazo/fichas.json`:
 
 ```json
 {"1": {"ficha": "6-4", "x": 180.0, "y": 30.0, "z": 5.0, "giro": 0.0}}
@@ -107,14 +106,16 @@ Por serial (USB) a 115200, una línea por comando. La computadora debe esperar l
 ```
 > cero
 < LISTO
-> 150 0 50 0
+> 150 0 50
 < cadera 0.00, hombro -62.46, codo 88.81
+< LISTO
+> girar 45
 < LISTO
 > agarrar
 < LISTO
 ```
 
-Un punto es `x y z giro`, en milímetros y grados. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde el punto actual en ese mismo formato, calculado con los pasos dados desde el cero. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
+Un punto es `x y z`, en milímetros. `girar` lleva la muñeca de 0° (en la dirección del brazo) a 90° en sentido horario; ningún otro comando la gira. La excepción es el primer `cero` después de encender el Arduino, que la pone en 0°. Como la muñeca va montada en el brazo, la ficha cambia de orientación sobre la mesa cuando gira la cadera. `cero` busca los switches e `inicio` regresa a esa misma posición sin buscarlos. `donde` responde `x y z giro`: el punto actual, calculado con los pasos dados desde el cero, y el ángulo de la muñeca. `activar` pone duros los tres motores y `soltar` los libera; después de soltarlos hay que hacer `cero` otra vez. Para los dedos: `abrir`, `cerrar` y `agarrar`. `parar` detiene el movimiento y no tiene respuesta propia: el comando detenido responde `ERROR: detenido`. Si algo falla, responde `ERROR:` y el motivo.
 
 ## Tareas
 

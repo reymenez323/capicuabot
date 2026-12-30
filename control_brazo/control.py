@@ -84,24 +84,27 @@ class Brazo:
                 self.puerto.write(b"parar\n")
 
     def posicion(self):
-        """Devuelve [x, y, z, giro] según los pasos que contó el Arduino."""
+        """Devuelve [x, y, z, giro]. El giro es el de la muñeca respecto al brazo."""
         return [float(n) for n in self.enviar("donde", espera=5)[-1].split()]
 
-    def ir(self, punto):
-        x, y, z, giro = punto
-        self.enviar(f"{x:.2f} {y:.2f} {z:.2f} {giro:.2f}")
-        return punto
+    def ir(self, x, y, z):
+        self.enviar(f"{x:.2f} {y:.2f} {z:.2f}")
+
+    def girar(self, grados):
+        self.enviar(f"girar {grados:.2f}")
 
     def irAFicha(self, ficha):
-        """Sube, se pone encima de la ficha, abre los dedos y baja."""
+        """Sube, se pone encima de la ficha, gira la muñeca, abre los dedos y baja."""
         x, y, z, giro = (ficha[k] for k in ("x", "y", "z", "giro"))
         arriba = z + alturaSegura
         actual = self.posicion()
         if actual[2] < arriba:
-            self.ir([actual[0], actual[1], arriba, actual[3]])
-        self.ir([x, y, arriba, giro])
+            self.ir(actual[0], actual[1], arriba)
+        self.ir(x, y, arriba)
+        self.girar(giro)
         self.enviar("abrir")
-        return self.ir([x, y, z, giro])
+        self.ir(x, y, z)
+        return [x, y, z, giro]
 
 
 def leerFichas():
@@ -178,7 +181,7 @@ class Ventana(tk.Tk):
         flechas.pack(pady=10)
         self.crearCruceta(flechas).pack(side="left")
         self.crearColumna(flechas, "Z", 2, "▲\nZ+", "▼\nZ−").pack(side="left", padx=(20, 0))
-        self.crearColumna(flechas, "Giro", 3, "↺\nG+", "↻\nG−").pack(side="left", padx=(12, 0))
+        self.crearColumna(flechas, "Giro", 3, "↻\nG+", "↺\nG−").pack(side="left", padx=(12, 0))
 
         self.crearFila(marco, "Home", ("Hacer home", "cero"), ("Volver al home", "inicio"))
         self.crearFila(marco, "Motores", ("Poner duros", "activar"), ("Soltar", "soltar"))
@@ -303,7 +306,15 @@ class Ventana(tk.Tk):
             return
         destino = self.objetivo[:]
         destino[i] += signo * incremento
-        self.hacer(f"Mover {nombresCoordenadas[i]}", lambda: self.brazo.ir(destino))
+
+        def accion():
+            if nombresCoordenadas[i] == "Giro":
+                self.brazo.girar(destino[3])
+            else:
+                self.brazo.ir(*destino[:3])
+            return destino
+
+        self.hacer(f"Mover {nombresCoordenadas[i]}", accion)
 
     def comando(self, nombre, comando):
         if self.trabajo:

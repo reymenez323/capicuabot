@@ -2,8 +2,9 @@
 #include <Servo.h>
 
 // El Arduino solo controla el brazo: la computadora le envia por serial
-// el punto (x y z giro) y espera a que responda LISTO o ERROR.
-// En milimetros y grados, por ejemplo: 150 0 50 0
+// el punto (x y z) y espera a que responda LISTO o ERROR.
+// En milimetros, por ejemplo: 150 0 50
+// La muneca es aparte y solo se mueve con girar, por ejemplo: girar 45
 
 // ----- Medidas del brazo en mm -----
 const float alturaHombro = 97.37;   // L1, altura del hombro
@@ -26,12 +27,10 @@ const int nivelHaciaSwitch[3] = {LOW, HIGH, HIGH};  // nivel de DIR para acercar
 const float anguloEnSwitch[3] = {0, -94, 96};
 const int sentido[3] = {1, 1, -1};       // -1 si el angulo baja al alejarse del switch
 const int recorrido[3] = {90, 120, 96};  // grados que puede girar desde el switch
-const float anguloMuneca0 = 0;           // la ficha queda en la direccion del brazo
-const int sentidoMuneca = -1;            // gira en sentido horario
 
 // ----- Servos -----
-const int muneca0 = 10;
-const int muneca90 = 105;
+const int muneca0 = 10;    // la ficha queda en la direccion del brazo
+const int muneca90 = 105;  // girada 90 grados en sentido horario
 const int dedosCerrados = 0;
 const int dedosAbiertos = 25;
 const int dedosAgarre = 8;
@@ -209,7 +208,7 @@ bool moverMotores(long destino[3]) {
   return true;
 }
 
-void irAlPunto(float x, float y, float z, float giro) {
+void irAlPunto(float x, float y, float z) {
   float q[3];
   long destino[3];
 
@@ -233,16 +232,21 @@ void irAlPunto(float x, float y, float z, float giro) {
     destino[i] = gradosAPasos(i, grados);
   }
 
-  // La muneca compensa lo que gira la cadera
-  float gradosMuneca = normalizar((giro - q[0] - anguloMuneca0) * sentidoMuneca);
-  if (gradosMuneca > 90.5) {
-    Serial.println("ERROR: la muneca no llega a ese giro");
+  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
+}
+
+// De 0 (en la direccion del brazo) a 90 grados en sentido horario
+void girarMuneca(float grados) {
+  if (!muneca.attached()) {
+    Serial.println("ERROR: falta hacer cero");
     return;
   }
-
-  int destinoMuneca = round(muneca0 + gradosMuneca * (muneca90 - muneca0) / 90);
-  bool llego = moverServo(muneca, destinoMuneca) && moverMotores(destino);
-  Serial.println(llego ? "LISTO" : "ERROR: detenido");
+  if (grados < 0 || grados > 90) {
+    Serial.println("ERROR: la muneca solo gira de 0 a 90");
+    return;
+  }
+  int destino = round(muneca0 + grados * (muneca90 - muneca0) / 90);
+  Serial.println(moverServo(muneca, destino) ? "LISTO" : "ERROR: detenido");
 }
 
 // Regresa al cero del robot sin volver a buscar los switches
@@ -252,8 +256,7 @@ void irAlInicio() {
     return;
   }
   long destino[3] = {0, 0, 0};
-  bool llego = moverMotores(destino) && moverServo(muneca, muneca0);
-  Serial.println(llego ? "LISTO" : "ERROR: detenido");
+  Serial.println(moverMotores(destino) ? "LISTO" : "ERROR: detenido");
 }
 
 // Cinematica directa: calcula donde estan los dedos segun los pasos dados
@@ -268,8 +271,6 @@ void mostrarPosicion() {
     float girado = posicion[i] * 360.0 / pasosPorVuelta / reduccion[i];
     q[i] = anguloEnSwitch[i] + sentido[i] * girado;
   }
-  float giradoMuneca = (muneca.read() - muneca0) * 90.0 / (muneca90 - muneca0);
-  float q4 = anguloMuneca0 + sentidoMuneca * giradoMuneca;
 
   float hombro = radians(q[1]);
   float codo = radians(q[1] + q[2]);
@@ -278,26 +279,22 @@ void mostrarPosicion() {
   float x = r * cos(radians(q[0]));
   float y = r * sin(radians(q[0]));
   float z = alturaHombro - eslabon1 * sin(hombro) - eslabon2 * sin(codo) - largoGripper;
-  float giro = q[0] + q4;
+  float giro = (muneca.read() - muneca0) * 90.0 / (muneca90 - muneca0);
 
   Serial.println(String(x) + " " + String(y) + " " + String(z) + " " + String(giro));
   Serial.println("LISTO");
 }
 
-// Separa los cuatro numeros y va al punto
-void leerPunto(String linea) {
-  float n[4];
+// Separa los numeros de la linea. Devuelve false si falta o sobra algo
+bool leerNumeros(String linea, float n[], int cantidad) {
   char *texto = &linea[0];
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < cantidad; i++) {
     char *fin;
     n[i] = strtod(texto, &fin);
-    if (fin == texto || !isfinite(n[i])) {
-      Serial.println("ERROR: se espera x y z giro");
-      return;
-    }
+    if (fin == texto || !isfinite(n[i])) return false;
     texto = fin;
   }
-  irAlPunto(n[0], n[1], n[2], n[3]);
+  return *texto == '\0';
 }
 
 void setup() {
@@ -309,7 +306,7 @@ void setup() {
     pinMode(pinSwitch[i], INPUT_PULLUP);
   }
   Serial.begin(115200);
-  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, activar, soltar, parar, o un punto: x y z giro");
+  Serial.println("Comandos: cero, inicio, donde, abrir, cerrar, agarrar, activar, soltar, parar, girar grados, o un punto: x y z");
 }
 
 void loop() {
@@ -317,6 +314,7 @@ void loop() {
 
   String linea = Serial.readStringUntil('\n');
   linea.trim();
+  float n[3];
 
   if (linea == "cero") {
     hacerCero();
@@ -336,7 +334,11 @@ void loop() {
   } else if (linea == "soltar") {
     soltarMotores();
     Serial.println("LISTO");
+  } else if (linea.startsWith("girar ") && leerNumeros(linea.substring(6), n, 1)) {
+    girarMuneca(n[0]);
+  } else if (leerNumeros(linea, n, 3)) {
+    irAlPunto(n[0], n[1], n[2]);
   } else if (linea != "parar") {
-    leerPunto(linea);
+    Serial.println("ERROR: se espera x y z, o girar grados");
   }
 }
